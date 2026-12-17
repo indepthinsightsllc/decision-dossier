@@ -99,7 +99,7 @@ footer{background:var(--panel)}
 const D=__DATA__,PL=__PL__;
 const POS=PL.pos,M=PL.metric,SIDE=['QB','RB','WR','TE','OL'].includes(POS)?'off':['DL','LB','DB'].includes(POS)?'def':'st';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const usd=n=>n==null?'Pending':'$'+n.toLocaleString('en-US');
+const usd=n=>n==null?'TBD':'$'+n.toLocaleString('en-US');
 const me=s=>s.predicted.find(p=>p.Name===PL.name);
 const cls=st=>'s-'+st.split(' ')[0];
 const role=p=>p.start>=60?'Projected starter':p.start>=25?'Competing to start':'Rotation';
