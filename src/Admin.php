@@ -1,0 +1,171 @@
+<?php
+/** Admin backend pages for the Depth Lead team. Plain server-rendered HTML, no build step. */
+final class Admin {
+  const ROLES = ['', 'Full-Time', 'Starter', 'Co-Starter', '1/2', '2/3', '1/3', 'Rotational', '1/4', 'Injured', '1/5', 'Spot Duty', 'Backup', 'Spell'];
+  const STATES = ['AL','AK','AZ','AR','CA','CO','CT','DE','DC','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY'];
+
+  public static function page(string $title, string $body, bool $nav = true): string {
+    $flash = ''; Auth::start();
+    if (!empty($_SESSION['flash'])) { $flash = '<div class="flash">' . h($_SESSION['flash']) . '</div>'; unset($_SESSION['flash']); }
+    $menu = $nav ? '<nav><a href="/admin"><b>Decision Dossier</b></a><a href="/admin">Accounts</a><a href="/admin/team">Team</a><a href="/admin/logout">Sign out</a></nav>' : '';
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
+      . '<title>' . h($title) . '</title><style>' . self::CSS . '</style></head><body>' . $menu . '<main>' . $flash . $body . '</main></body></html>';
+  }
+  const CSS = <<<'CSS'
+:root{--ink:#14201b;--mute:#5d6b65;--line:#d9e0dc;--bg:#f5f7f6;--acc:#1f6f4a;--warn:#b4441f}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg)}
+nav{display:flex;gap:18px;align-items:center;padding:12px 24px;background:#10241b;flex-wrap:wrap}nav a{color:#dfe9e4;text-decoration:none}nav a:first-child{margin-inline-end:auto;color:#fff}
+main{max-width:1060px;margin:0 auto;padding:24px}h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;background:#fff}th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:10px}input,select,textarea{display:block;width:100%;margin-top:3px;padding:8px 10px;border:1px solid #b9c4bf;border-radius:6px;font:inherit;color:inherit;background:#fff}
+textarea{min-height:70px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+button,.btn{display:inline-block;padding:8px 14px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:#fff;font:inherit;cursor:pointer;text-decoration:none}
+.ghost{background:#fff;color:var(--acc)}.danger{background:#fff;color:var(--warn);border-color:var(--warn)}
+.flash{background:#e6f4ec;border:1px solid #9cd1b4;padding:10px 14px;border-radius:8px;margin-bottom:16px;font-weight:600}
+.mute{color:var(--mute);font-size:13px}.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;background:#e8ecea}.signed{background:#f6dcc6;color:#8a3b0c}
+.copy{font-family:ui-monospace,monospace;font-size:13px;background:#f0f3f1;padding:6px 8px;border-radius:6px;word-break:break-all}
+.inline{display:inline}.alert{border-inline-start:4px solid var(--warn)}
+#results div{padding:6px 8px;border-bottom:1px solid var(--line);cursor:pointer}#results div:hover{background:#eef5f1}
+CSS;
+
+  public static function form(string $action, string $inner, string $cls = ''): string {
+    return '<form method="post" action="' . h($action) . '" class="' . $cls . '"><input type="hidden" name="csrf" value="' . h(Auth::csrf()) . '">' . $inner . '</form>';
+  }
+  public static function leads(?int $sel, string $name = 'depth_lead_id'): string {
+    $o = '<option value="">—</option>';
+    foreach (Db::all("SELECT id,name FROM users ORDER BY name") as $u) $o .= '<option value="' . $u['id'] . '"' . ((int) $sel === (int) $u['id'] ? ' selected' : '') . '>' . h($u['name']) . '</option>';
+    return "<select name=\"$name\">$o</select>";
+  }
+  public static function link(string $p): string { return rtrim((string) cfg('base_url'), '/') . $p; }
+  public static function money($v): ?int { $v = preg_replace('/[^0-9.]/', '', (string) $v); return $v === '' ? null : (int) round((float) $v); }
+
+  /** City + state (+ zip picked from the dropdown) -> stored location with coordinates for distance. */
+  public static function locate(array $p): array {
+    $city = trim($p['city'] ?? ''); $state = strtoupper(trim($p['state'] ?? '')); $zip = trim($p['zip'] ?? '');
+    $z = $zip ? Db::one("SELECT * FROM zips WHERE zip=?", [$zip]) : Db::one("SELECT * FROM zips WHERE LOWER(city)=LOWER(?) AND state=? ORDER BY zip LIMIT 1", [$city, $state]);
+    return ['city' => $city ?: ($z['city'] ?? null), 'state' => $state ?: ($z['state'] ?? null), 'zip' => $z['zip'] ?? ($zip ?: null), 'lat' => $z['lat'] ?? null, 'lng' => $z['lng'] ?? null];
+  }
+  public static function locationFields(array $c = []): string {
+    $st = ''; foreach (self::STATES as $s) $st .= "<option" . (($c['state'] ?? '') === $s ? ' selected' : '') . ">$s</option>";
+    $zip = h($c['zip'] ?? '');
+    return '<div class="row"><label>Hometown city<input name="city" id="city" value="' . h($c['city'] ?? '') . '" autocomplete="off"></label>'
+      . '<label>State<select name="state" id="state"><option value=""></option>' . $st . '</select></label>'
+      . '<label>Zip (fills in from city and state)<select name="zip" id="zip">' . ($zip ? "<option selected>$zip</option>" : '') . '</select></label></div>'
+      . <<<'JS'
+<script>{const c=document.getElementById('city'),s=document.getElementById('state'),z=document.getElementById('zip');
+const go=async()=>{if(!c.value||!s.value)return;const r=await (await fetch('/api/zips?city='+encodeURIComponent(c.value)+'&state='+s.value)).json();const cur=z.value;
+z.innerHTML=r.length?r.map(x=>`<option${x.zip===cur?' selected':''}>${x.zip}</option>`).join(''):'<option value="">No match: check spelling</option>'};
+c.addEventListener('change',go);s.addEventListener('change',go)}</script>
+JS;
+  }
+
+  public static function login(bool $err): string {
+    return self::page('Sign in', '<div class="card" style="max-width:380px;margin:60px auto"><h1>Decision Dossier</h1><p class="mute">CFBDepth team sign in</p>'
+      . ($err ? '<p style="color:var(--warn)">Email or password is wrong.</p>' : '')
+      . self::form('/admin/login', '<label>Email<input name="email" type="email" required autofocus></label><label>Password<input name="password" type="password" required></label><button>Sign in</button>') . '</div>', false);
+  }
+
+  public static function gatePage(string $title, ?bool $wrong): string {
+    $form = $wrong === null ? '' : self::form('', '<label>Passcode<input name="passcode" inputmode="numeric" autocomplete="one-time-code" required autofocus></label>'
+      . ($wrong ? '<p style="color:var(--warn)">That passcode is not right.</p>' : '') . '<button>Open</button>');
+    return self::page($title, '<div class="card" style="max-width:380px;margin:80px auto;text-align:center"><p class="mute" style="text-transform:uppercase;letter-spacing:.08em;font-weight:700">CFBDepth</p><h1>' . h($title) . '</h1>'
+      . ($wrong === null ? '' : '<p class="mute">Enter the passcode from your Depth Lead.</p>') . $form . '</div>', false);
+  }
+
+  public static function agentBar(array $a, array $players, int $pick): string {
+    $o = ''; foreach ($players as $p) $o .= '<option value="' . (int) $p['id'] . '"' . ((int) $p['id'] === $pick ? ' selected' : '') . '>' . h($p['name'] ?? 'Player') . '</option>';
+    return '<div style="background:#0b1a13;color:#fff;padding:10px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font:15px system-ui,sans-serif">'
+      . '<b>' . h($a['name']) . '</b><label style="display:flex;gap:8px;align-items:center;margin-inline-start:auto">Player'
+      . '<select onchange="location.search=\'?p=\'+this.value" style="padding:6px 8px;border-radius:6px;font:inherit">' . $o . '</select></label></div>';
+  }
+
+  public static function home(array $me): string {
+    $alerts = Db::all("SELECT a.*, c.account_id FROM alerts a JOIN clients c ON c.id=a.client_id WHERE a.seen=0 ORDER BY a.id DESC LIMIT 50");
+    $al = $alerts ? '<div class="card alert"><b>' . count($alerts) . ' new room alerts</b><ul>' . implode('', array_map(fn($x) => '<li><a href="/admin/client/' . $x['client_id'] . '">' . h($x['message']) . '</a> <span class="mute">' . h($x['created_at']) . '</span></li>', $alerts))
+      . '</ul>' . self::form('/admin/alerts/seen', '<button class="ghost">Mark all read</button>') . '</div>' : '';
+    $rows = '';
+    foreach (Db::all("SELECT a.*, u.name lead, (SELECT COUNT(*) FROM clients c WHERE c.account_id=a.id) n FROM accounts a LEFT JOIN users u ON u.id=a.depth_lead_id ORDER BY a.name") as $a)
+      $rows .= '<tr><td><a href="/admin/account/' . $a['id'] . '">' . h($a['name']) . '</a></td><td>' . ($a['kind'] === 'agent' ? 'Agent' : 'Individual') . '</td><td>' . (int) $a['n'] . '</td><td>' . h($a['lead']) . '</td></tr>';
+    $sync = setting('last_sync');
+    return self::page('Decision Dossier', '<h1>Accounts</h1><p class="mute">Last sheet sync: ' . h($sync ?: 'never') . ' · Season ' . h(setting('season') ?? '26') . '</p>' . $al
+      . '<table><thead><tr><th>Name</th><th>Type</th><th>Players</th><th>Depth Lead</th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="4" class="mute">No accounts yet.</td></tr>') . '</tbody></table>'
+      . '<h2>New account</h2><div class="card">' . self::form('/admin/account/new', '<div class="row"><label>Type<select name="kind"><option value="individual">Individual (player or parent)</option><option value="agent">Agent (many players)</option></select></label>'
+      . '<label>Name<input name="name" required placeholder="Player, family or agency name"></label><label>Contact (optional)<input name="contact"></label><label>Depth Lead' . self::leads((int) $me['id']) . '</label></div><button>Create account</button>') . '</div>'
+      . self::form('/admin/sync', '<button class="ghost">Sync sheets now</button> <span class="mute">Runs automatically every 15 minutes.</span>'));
+  }
+
+  public static function account(array $a): string {
+    $clients = Db::all("SELECT c.*, s.name, s.school FROM clients c LEFT JOIN sheet_players s ON s.id=c.sheet_id WHERE c.account_id=? ORDER BY s.name", [$a['id']]);
+    $rows = '';
+    foreach ($clients as $c) {
+      $n = (int) Db::val("SELECT COUNT(*) FROM offers WHERE client_id=?", [$c['id']]);
+      $sg = Db::val("SELECT school FROM offers WHERE client_id=? AND signed=1", [$c['id']]);
+      $rows .= '<tr><td><a href="/admin/client/' . $c['id'] . '">' . h($c['name'] ?? $c['sheet_id']) . '</a></td><td>' . h($c['pos_group']) . '</td><td>' . h($c['school']) . '</td><td>' . ($c['no_offers'] ? 'No current offers' : $n) . ($sg ? ' <span class="pill signed">Signed ' . h($sg) . '</span>' : '') . '</td></tr>';
+    }
+    $agent = $a['kind'] === 'agent';
+    $share = $agent ? '<div class="card"><b>Agent link</b> (all players, with a dropdown)<p class="copy">' . h(self::link('/a/' . $a['token'])) . '</p>'
+      . self::form("/admin/account/{$a['id']}/passcode", '<label class="inline"><input type="checkbox" name="newlink" value="1" style="display:inline;width:auto"> Also make a new link (old one stops working)</label> <button class="ghost">New passcode</button>') . '</div>' : '';
+    $add = ($agent || !$clients) ? '<h2>Add player</h2><div class="card">' . self::form('/admin/client/new', '<input type="hidden" name="account_id" value="' . $a['id'] . '">'
+      . '<label>Find player in the database<input id="q" placeholder="Start typing a name" autocomplete="off"></label><div id="results"></div><input type="hidden" name="sheet_id" id="sheet_id"><p id="picked" class="mute"></p>'
+      . self::locationFields() . '<div class="row"><label>Depth Lead' . self::leads((int) $a['depth_lead_id']) . '</label>'
+      . '<label>Rating override (blank = use the sheet)<input name="rating_override" inputmode="decimal"></label><label>2026 role override (for players without a role tag)<select name="role_override">' . self::roles('') . '</select></label></div><button>Add player</button>')
+      . <<<'JS'
+<script>{const q=document.getElementById('q'),r=document.getElementById('results');let t;
+q.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(async()=>{if(q.value.length<2){r.innerHTML='';return}
+const d=await (await fetch('/api/players?q='+encodeURIComponent(q.value))).json();
+r.innerHTML=d.map(p=>`<div data-id="${p.id}" data-l="${(p.name+' · '+p.pos+' · '+p.school).replace(/"/g,'')}"><b>${p.name}</b> · ${p.pos} · ${p.school} · ${p.year} · RATING ${(+p.rating).toFixed(2)}</div>`).join('')||'<div>No match</div>'},200)});
+r.addEventListener('click',e=>{const d=e.target.closest('[data-id]');if(!d)return;document.getElementById('sheet_id').value=d.dataset.id;document.getElementById('picked').textContent='Selected: '+d.dataset.l;r.innerHTML=''})}</script>
+JS . '</div>' : '';
+    return self::page($a['name'], '<p class="mute"><a href="/admin">Accounts</a></p><h1>' . h($a['name']) . '</h1><p class="mute">' . ($agent ? 'Agent' : 'Individual') . ' account</p>'
+      . '<table><thead><tr><th>Player</th><th>Group</th><th>School</th><th>Offers</th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="4" class="mute">No players yet.</td></tr>') . '</tbody></table>'
+      . $share . $add . '<h2>Account details</h2><div class="card">' . self::form("/admin/account/{$a['id']}/save", '<div class="row"><label>Name<input name="name" value="' . h($a['name']) . '"></label><label>Contact<input name="contact" value="' . h($a['contact']) . '"></label><label>Depth Lead' . self::leads((int) $a['depth_lead_id']) . '</label></div><button class="ghost">Save</button>') . '</div>'
+      . self::form("/admin/account/{$a['id']}/delete", '<label style="max-width:300px">Delete this account and its players: type DELETE<input name="confirm"></label><button class="danger">Delete account</button>'));
+  }
+  private static function roles(?string $sel): string { $o = ''; foreach (self::ROLES as $r) $o .= '<option value="' . h($r) . '"' . ($r === (string) $sel ? ' selected' : '') . '>' . h($r ?: '— use the sheet —') . '</option>'; return $o; }
+
+  public static function client(array $c): string {
+    $me = $c['sheet'] ?? []; $name = $me['Name'] ?? ('Player ' . $c['sheet_id']);
+    $offers = Db::all("SELECT * FROM offers WHERE client_id=? ORDER BY signed DESC, id", [$c['id']]);
+    $fbs = Db::all("SELECT ab,name FROM schools WHERE LOWER(level)='fbs' ORDER BY name");
+    $have = array_column($offers, 'school');
+    $opt = '<option value="">Pick a school</option>'; foreach ($fbs as $s) if (!in_array($s['ab'], $have, true)) $opt .= '<option value="' . h($s['ab']) . '">' . h($s['name']) . '</option>';
+    $names = array_column($fbs, 'name', 'ab');
+    $pred = [];
+    foreach ($offers as $o) { try { $pred[$o['id']] = Predictor::room(['sheet' => $me, 'group' => $c['pos_group'], 'rating' => $c['rating_override'] !== null ? (float) $c['rating_override'] : null, 'role' => $c['role_override']], $o['school'])['headline']; } catch (Throwable $e) { $pred[$o['id']] = null; } }
+    $rows = '';
+    foreach ($offers as $o) {
+      $sign = $o['signed'] ? self::form("/admin/offer/{$o['id']}/unsign", '<span class="pill signed">Signed ' . h(substr((string) $o['signed_at'], 0, 10)) . '</span> <button class="ghost">Undo</button>', 'inline')
+                           : self::form("/admin/offer/{$o['id']}/sign", '<button class="ghost" onclick="return confirm(\'Mark Signed? The Dossier and alerts will then track only this school.\')">Mark Signed</button>', 'inline');
+      $rows .= '<tr><td><b>' . h($names[$o['school']] ?? $o['school']) . '</b><br><span class="mute">Predictor ' . ($pred[$o['id']] === null ? '—' : $pred[$o['id']] . '%') . '</span></td><td>'
+        . self::form("/admin/offer/{$o['id']}/save", '<div class="row"><label>NIL hard dollars<input name="nil_amount" inputmode="numeric" value="' . h($o['nil_amount']) . '" placeholder="Pending"></label><label>Other NIL terms<input name="nil_notes" value="' . h($o['nil_notes']) . '"></label></div><button class="ghost">Save</button>')
+        . '</td><td>' . $sign . '<br><br>' . self::form("/admin/offer/{$o['id']}/delete", '<button class="danger" onclick="return confirm(\'Remove this offer?\')">Remove</button>', 'inline') . '</td></tr>';
+    }
+    $alerts = Db::all("SELECT * FROM alerts WHERE client_id=? ORDER BY id DESC LIMIT 30", [$c['id']]);
+    $acct = Db::one("SELECT * FROM accounts WHERE id=?", [$c['account_id']]);
+    $rating = $c['rating_override'] !== null ? (float) $c['rating_override'] : ($me ? Predictor::rating($me, $c['pos_group']) : 0);
+    return self::page($name, '<p class="mute"><a href="/admin">Accounts</a> / <a href="/admin/account/' . $c['account_id'] . '">' . h($acct['name'] ?? '') . '</a></p>'
+      . '<h1>' . h($name) . '</h1><p class="mute">' . h(($me['Pos2'] ?? '') ?: $c['pos_group']) . ' · ' . h($me['School'] ?? '') . ' · ' . h($me['Year'] ?? '') . ' · RATING ' . number_format($rating, 2) . ($me ? '' : ' · <b>Not found in the latest sync</b>') . '</p>'
+      . '<div class="card"><b>Dossier link</b> (this player only)<p class="copy">' . h(self::link('/d/' . $c['token'])) . '</p><a class="btn ghost" href="/admin/client/' . $c['id'] . '/preview" target="_blank">Preview Dossier</a> '
+      . self::form("/admin/client/{$c['id']}/passcode", '<label class="inline"><input type="checkbox" name="newlink" value="1" style="display:inline;width:auto"> Also make a new link</label> <button class="ghost">New passcode</button>', 'inline') . '</div>'
+      . '<h2>Offers</h2><table><thead><tr><th>School</th><th>NIL</th><th></th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="3" class="mute">' . ($c['no_offers'] ? 'No current offers.' : 'No offers yet.') . '</td></tr>') . '</tbody></table>'
+      . '<div class="card" style="margin-top:12px">' . self::form("/admin/client/{$c['id']}/offer", '<div class="row"><label>Add offer (FBS)<select name="school" required>' . $opt . '</select></label><label>NIL hard dollars<input name="nil_amount" inputmode="numeric" placeholder="Pending"></label><label>Other NIL terms<input name="nil_notes"></label></div><button>Add offer</button>') . '</div>'
+      . '<h2>Player details</h2><div class="card">' . self::form("/admin/client/{$c['id']}/save", self::locationFields($c)
+        . '<div class="row"><label>Depth Lead' . self::leads((int) $c['depth_lead_id']) . '</label><label>Rating override (blank = use the sheet)<input name="rating_override" value="' . h($c['rating_override']) . '"></label><label>2026 role override<select name="role_override">' . self::roles($c['role_override']) . '</select></label></div>'
+        . '<label><input type="checkbox" name="no_offers" value="1" style="display:inline;width:auto"' . ($c['no_offers'] ? ' checked' : '') . '> No current offers</label>'
+        . '<label>Internal notes (not shown on the Dossier)<textarea name="notes">' . h($c['notes']) . '</textarea></label><button>Save</button>') . '</div>'
+      . '<h2>Room alerts</h2>' . ($alerts ? '<table><tbody>' . implode('', array_map(fn($x) => '<tr><td>' . h($x['message']) . '</td><td class="mute">' . h($x['created_at']) . '</td></tr>', $alerts)) . '</tbody></table>' : '<p class="mute">No changes yet. Each sync compares every offer\'s room with the last snapshot.</p>')
+      . '<h2>Remove</h2>' . self::form("/admin/client/{$c['id']}/delete", '<label style="max-width:300px">Remove this player: type DELETE<input name="confirm"></label><button class="danger">Remove player</button>'));
+  }
+
+  public static function team(): string {
+    $rows = implode('', array_map(fn($u) => '<tr><td>' . h($u['name']) . '</td><td>' . h($u['email']) . '</td></tr>', Db::all("SELECT name,email FROM users ORDER BY name")));
+    return self::page('Team', '<h1>Team</h1><p class="mute">Depth Leads who can sign in. Alerts go to each player\'s Depth Lead by email.</p><table><tbody>' . $rows . '</tbody></table>'
+      . '<h2>Add or reset a team member</h2><div class="card">' . self::form('/admin/team', '<div class="row"><label>Name<input name="name" required></label><label>Email<input name="email" type="email" required></label><label>Password (10+ characters)<input name="password" type="password" required minlength="10"></label></div><button>Save</button>') . '</div>');
+  }
+
+  public static function deleteClient(int $id): void {
+    foreach (Db::all("SELECT id FROM offers WHERE client_id=?", [$id]) as $o) Db::q("DELETE FROM snapshots WHERE offer_id=?", [$o['id']]);
+    Db::q("DELETE FROM offers WHERE client_id=?", [$id]); Db::q("DELETE FROM alerts WHERE client_id=?", [$id]); Db::q("DELETE FROM clients WHERE id=?", [$id]);
+  }
+}

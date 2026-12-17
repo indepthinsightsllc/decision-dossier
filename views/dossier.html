@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision Dossier example</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121615);--ink:light-dark(#141a18,#eef2f0);--mute:light-dark(#5b6661,#a3aea9);--line:light-dark(#dfe5e2,#2a332f);--panel:light-dark(#f3f6f4,#1a201e);--field:#0f2e22;--chalk:#f4f7f2;--acc:#ff6f3c;--me:light-dark(#fff1ea,#3a2418)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--field);color:var(--chalk);position:relative;overflow:hidden}
+header svg.yard{position:absolute;inset:0;width:100%;height:100%;opacity:.13;pointer-events:none}
+.tag{display:inline-block;border:1px solid #ffffff55;border-radius:99px;padding:2px 12px;font-size:13px}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05;margin:14px 0 6px;font-weight:800}
+h2{font-size:clamp(24px,3vw,34px);line-height:1.1;margin:0 0 6px;font-weight:800}
+h3{font-size:19px;margin:22px 0 8px}
+.sub{color:#cfe0d6;max-width:62ch}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:#ffffff22;border:1px solid #ffffff22;border-radius:12px;overflow:hidden;margin-top:22px;position:relative}
+.pgrid div{background:var(--field);padding:12px 14px}
+.pgrid b{display:block;font-size:22px;font-weight:800}
+.pgrid span{font-size:13px;color:#b9cdc1}
+.offers{display:grid;gap:10px;margin-top:18px}
+.rk{display:grid;grid-template-columns:2em 52px minmax(0,13em) minmax(0,1fr) 6.5em 7em;gap:14px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-left:8px solid var(--c);border-radius:12px;color:var(--ink);text-decoration:none;min-height:44px}
+.rk:hover{background:var(--panel)}.rk:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.rk .n{font-size:28px;font-weight:800;color:var(--mute)}
+.rk .nm b,.rk .fx b{display:block;font-size:17px}
+.rk .pt{display:flex;align-items:center;gap:10px}.rk .pt .bar{flex:1;height:22px;border-radius:6px}.rk .pt .bar i{background:var(--acc)}.rk .pt b{font-size:26px;font-weight:800;min-width:2.6em;text-align:right}
+@media(max-width:760px){.rk{grid-template-columns:2em 52px minmax(0,1fr) auto;row-gap:8px}.rk .pt{grid-column:1/-1}.rk .fx{grid-row:auto}}
+.card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column}
+.ctop{padding:16px;color:#fff;display:flex;gap:12px;align-items:center}
+.logo{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none;border:3px solid;overflow:hidden}.logo img{width:78%;height:78%;object-fit:contain}
+.ctop b{font-size:20px;display:block;line-height:1.1}
+.ctop small{font-size:13px;opacity:.9}
+.cbody{padding:16px;display:grid;gap:14px;flex:1}
+.big{font-size:44px;font-weight:800;line-height:1}
+.meter{height:10px;border-radius:99px;background:var(--panel);overflow:hidden;margin-top:6px}
+.meter i{display:block;height:100%;background:var(--acc)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kv div{background:var(--panel);border-radius:10px;padding:10px 12px}
+.kv b{display:block;font-size:18px}
+.kv span,.lab{font-size:13px;color:var(--mute)}
+.flag{font-size:13px;background:#ffe3d6;color:#7a2a08;border-radius:8px;padding:6px 10px}
+.card a.go{display:block;text-align:center;padding:12px;border-top:1px solid var(--line);color:var(--ink);font-weight:600;text-decoration:none;min-height:44px}
+.card a.go:hover{background:var(--panel)}
+nav.scroll{display:flex;gap:8px;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+nav a{padding:10px 14px;border-radius:99px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;white-space:nowrap}
+nav a:focus-visible,a.go:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+section.school{border-top:8px solid var(--c)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+.st{font-size:13px;border-radius:99px;padding:2px 9px;white-space:nowrap;display:inline-block}
+.s-Returning{background:#dcefe3;color:#164a2c}.s-Incoming{background:#dde8fb;color:#183d7a}.s-In{background:#ffe3d6;color:#7a2a08}.s-Out{background:#e7e7e7;color:#444}.s-NFL{background:#ece0fb;color:#4b1f80}.s-Signed{background:#fde9b8;color:#6b4a00}.s-You{background:var(--acc);color:#fff;font-weight:700}
+.row{display:grid;grid-template-columns:minmax(0,11em) 1fr 3.2em;gap:10px;align-items:center;padding:7px 8px;border-radius:8px}
+.row.me{background:var(--me);font-weight:700}
+.bar{height:14px;background:var(--panel);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--c)}
+.row.me .bar i{background:var(--acc)}
+.row em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.coach{display:grid;gap:10px}
+.coach div{background:var(--panel);border-radius:10px;padding:12px 14px}
+.coach b{display:block}
+.split{display:flex;height:28px;border-radius:6px;overflow:hidden;font-size:13px;font-weight:600;color:#fff}
+.split span{display:grid;place-items:center}
+.note{font-size:13px;color:var(--mute)}
+footer{background:var(--panel)}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+<!--TOPBAR-->
+<header class="band">
+<svg class="yard" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><g stroke="#fff" stroke-width="3"><line x1="100" y1="0" x2="100" y2="400"/><line x1="250" y1="0" x2="250" y2="400"/><line x1="400" y1="0" x2="400" y2="400"/><line x1="550" y1="0" x2="550" y2="400"/><line x1="700" y1="0" x2="700" y2="400"/><line x1="850" y1="0" x2="850" y2="400"/></g><g fill="#fff" font-size="40" font-family="sans-serif" font-weight="800"><text x="215" y="360">20</text><text x="365" y="360">30</text><text x="515" y="360">40</text><text x="665" y="360">30</text><text x="815" y="360">20</text></g></svg>
+<div class="wrap" style="position:relative">
+<span class="tag">Private Decision Dossier</span>
+<h1 id="pname"></h1>
+<p class="sub">Depth Lead: <span id="lead"></span></p>
+<div class="pgrid" id="pinfo"></div>
+</div></header>
+<nav class="scroll" aria-label="Schools" id="nav"></nav>
+<main>
+<section class="band"><div class="wrap">
+<h2>Offer summary</h2>
+<p class="note" id="pnote"></p>
+<div class="offers" id="offers"></div>
+</div></section>
+<div id="schools"></div>
+</main>
+<footer class="band"><div class="wrap">
+<h3 style="margin-top:0">How we build this</h3>
+<p class="note" style="max-width:70ch">Each room starts from our live depth chart. Players out of eligibility, in the portal, signed elsewhere or headed to the NFL drop out. Signed 2027 recruits and transfers are added. Players are ranked on their RATING, plus credit for earned playing time, age, and whether a new staff resets the depth chart. A player blocked by elite talent isn't penalized for low snaps. We then simulate the competition 5,000 times. Coaching details are checked by your Depth Lead during the coaching carousel.</p>
+<p class="note">Ratings, rosters and coaching data: CFBDepth, refreshed every 15 minutes. NIL figures are entered by your Depth Lead as offers come in. Private: please do not share this link or passcode.</p>
+</div></footer>
+<script>
+{
+const D=__DATA__,PL=__PL__;
+const POS=PL.pos,M=PL.metric,SIDE=['QB','RB','WR','TE','OL'].includes(POS)?'off':['DL','LB','DB'].includes(POS)?'def':'st';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const usd=n=>n==null?'Pending':'$'+n.toLocaleString('en-US');
+const me=s=>s.predicted.find(p=>p.Name===PL.name);
+const cls=st=>'s-'+st.split(' ')[0];
+const role=p=>p.start>=60?'Projected starter':p.start>=25?'Competing to start':'Rotation';
+document.getElementById('pname').textContent=PL.name;document.getElementById('lead').textContent=PL.lead;document.getElementById('pnote').textContent=PL.note;document.getElementById('pinfo').innerHTML=PL.info.map(([v,l])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+if(!D.length){document.getElementById('offers').innerHTML='<p>No current offers. Your Depth Lead will add schools here as offers come in.</p>';}
+document.getElementById('nav').innerHTML='<a href="#offers">Summary</a>'+D.map(s=>`<a href="#${s.id}">${esc(s.name)}</a>`).join('');
+const logo=s=>s.img?`<div class="logo" style="background:#fff;border-color:${s.c1}"><img src="${esc(s.img)}" alt="${esc(s.name)} logo"></div>`:`<div class="logo" style="background:${s.c2};color:${s.c1};border-color:#fff">${esc(s.ab.toUpperCase())}</div>`;
+document.getElementById('offers').innerHTML=[...D].sort((a,b)=>me(b)[M]-me(a)[M]).map((s,i)=>{const m=me(s);return `<a class="rk" href="#${s.id}" style="--c:${s.c1}"><span class="n">${i+1}</span>${logo(s)}<span class="nm"><b>${esc(s.name)}${s.signed?' <span class="st s-You">Signed</span>':''}</b><span class="note">${esc(s.city)} · ${esc(s.conf)}</span></span><span class="pt"><span class="bar"><i style="width:${m[M]}%"></i></span><b>${m[M]}%</b></span><span class="fx"><b>${s.mi==null?"—":s.mi.toLocaleString()+" mi"}</b><span class="note">from home</span></span><span class="fx"><b>${usd(s.nil)}</b><span class="note">NIL offer</span></span></a>`}).join('');
+document.getElementById('schools').innerHTML=D.map(s=>{const m=me(s);
+return `<section class="school band" id="${s.id}" style="--c:${s.c1}"><div class="wrap">
+<div style="display:flex;gap:14px;align-items:center;margin-bottom:8px">${logo(s)}<div><h2>${esc(s.name)} ${esc(s.mascot)}</h2><span class="note">${esc(s.city)} · ${esc(s.conf)} · ${esc(s.stadium)} (${esc(s.cap)})</span></div></div>
+<p style="max-width:70ch">${M==='start'?`<b>${m.start}% chance to start.</b> ${m.start>=60?'Projects as the starter in this room.':'Would be in a real competition for the job.'} Projected snap share: ${m.snap}%.`:`<b>${m.snap}% projected snap share.</b> ${m.start}% chance to be one of the ${s.starters} starters at ${esc(PL.room||POS)}${s.dfs&&SIDE==='def'?' in this '+esc(s.dfs)+' front':''}.`}</p>
+<div class="cols">
+<div><h3>Predicted 2027 room${PL.room?' · '+esc(PL.room):''}</h3><p class="note">${M==="start"?"Chance to win the starting job.":esc(PL.metricName)+"."} Our player is highlighted.</p>
+${s.predicted.filter((p,i)=>p[M]>0||i<4).slice(0,8).map(p=>`<div class="row${p.Name===PL.name?' me':''}"><span>${esc(p.Name)}<br><span class="st ${p.Name===PL.name?'s-You':cls(p.tag)}">${p.Name===PL.name?'Incoming transfer':esc(p.tag)}</span> <span class="note">${p.pos&&PL.poscol?esc(p.pos)+' · ':''}RATING ${p.OVER.toFixed(2)}</span></span><div class="bar"><i style="width:${p[M]}%"></i></div><em>${p[M]}%</em></div>`).join('')}
+<h3>Current room and 2027 status</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Player</th>${PL.poscol?'<th>Pos</th>':''}<th>Yr</th><th>RATING</th><th>2026 role</th>${PL.snapcol?'<th>2026 snap %</th>':''}<th>2027 status</th></tr></thead><tbody>
+${s.current.map(p=>`<tr><td>${esc(p.name)}${p.prev?` <span class="note">(from ${esc(p.prev)})</span>`:''}</td>${PL.poscol?`<td>${esc(p.pos)}</td>`:''}<td>${esc(p.yr)}</td><td>${p.over.toFixed(2)}</td><td>${esc([p.dc,p.role].filter(Boolean).join(' · ')||'Signee')}</td>${PL.snapcol?`<td>${p.status==='Incoming recruit'?'':p.defp+'%'}</td>`:''}<td><span class="st ${cls(p.status)}">${esc(p.status)}</span></td></tr>`).join('')}
+</tbody></table></div></div>
+<div><h3>Other factors</h3><div class="kv">
+<div><b>${s.mi==null?"—":s.mi.toLocaleString()+" mi"}</b><span>From ${esc(PL.home)}</span></div>
+<div><b>${usd(s.nil)}</b><span>NIL offer, hard dollars</span></div>
+<div style="grid-column:1/-1"><span class="lab">Other NIL terms</span><b style="font-size:16px;font-weight:600">${esc(s.nilx)}</b></div>
+</div></div>
+<div><h3>Coaching profile</h3><div class="coach">
+<div><span class="lab">Head coach · ${esc(s.hc.st)}</span><b>${esc(s.hc.n)}</b><span class="note">Hired ${esc(s.hc.hired)} · ${esc(s.hc.ten)} · ${esc(s.hc.prev)}</span></div>
+${SIDE==='off'?`<div><span class="lab">Offensive coordinator</span><b>${esc(s.oc.n)}</b><span class="note">${esc(s.oc.note||((s.oc.hired?'Hired '+s.oc.hired+' · ':'')+(s.oc.prev||'')))}</span></div>
+<div><span class="lab">Offense: ${esc(s.off)} · ${s.ppg} projected plays per game</span>
+<div class="split" style="margin-top:8px"><span style="width:${s.run}%;background:${s.c1}">Run ${s.run}%</span><span style="width:${s.pass_}%;background:#4a5550">Pass ${s.pass_}%</span></div></div>
+`:''}${SIDE==='def'?`<div><span class="lab">Defensive coordinator</span><b>${esc(s.dc.n)}</b><span class="note">Hired ${esc(s.dc.hired)} · ${esc(s.dc.prev)}</span></div>
+<div><span class="lab">Defensive scheme</span><b>${esc(s.dfs)}</b></div>
+`:''}</div></div></div></div></section>`}).join('');
+}
+</script>
+</body></html>

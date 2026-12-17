@@ -1,0 +1,32 @@
+<?php
+// Usage: php tests/fixture_test.php <config.php> <fixtures dir>
+// Loads JSON dumps of the sheets into SQLite and runs the predictor for known cases.
+$GLOBALS['CFG'] = require $argv[1];
+function cfg(string $k) { return $GLOBALS['CFG'][$k] ?? null; }
+foreach (['Db','Sheets','Sync','Predictor'] as $c) require_once __DIR__ . "/../src/$c.php";
+function now(): string { return date('Y-m-d H:i:s'); }
+function setting(string $k): ?string { return Db::val("SELECT v FROM settings WHERE k=?", [$k]); }
+function set_setting(string $k, string $v): void { Db::upsert('settings', ['k' => $k, 'v' => $v], 'k'); }
+@unlink(str_replace('sqlite:', '', cfg('db')['dsn']));
+Db::migrate();
+$fx = $argv[2];
+Db::pdo()->beginTransaction();
+foreach (['QB' => 'qb.json', 'DL' => 'dl.json'] as $g => $f) echo "$g ", Sync::players($g, Sheets::assoc(json_decode(file_get_contents("$fx/$f"), true)['values'])), "\n";
+$s = json_decode(file_get_contents("$fx/schools.json"), true)['values'];
+echo "schools ", Sync::schools(array_merge([['banner']], $s)), "\n";
+Db::pdo()->commit();
+set_setting('season', '26');
+Predictor::buildCurves();
+$check = function ($id, $g, $schools, $rating = null, $role = null) {
+  $me = json_decode(Db::val("SELECT data FROM sheet_players WHERE id=?", [$id]), true);
+  foreach ($schools as $sc) {
+    $r = Predictor::room(['sheet' => $me, 'group' => $g, 'rating' => $rating, 'role' => $role], $sc);
+    printf("%-18s %-7s %-8s %-9s headline=%3d%% start=%3d%% share=%3d%% top=%s\n", $me['Name'], $sc, $r['detail'], $r['sub'], $r['headline'], $r['me']['start'], $r['me']['share'],
+      implode(', ', array_map(fn($p) => $p['name'] . ' ' . $p['start'] . '/' . $p['share'], array_slice($r['predicted'], 0, 3))));
+  }
+};
+$check('0101028', 'QB', ['KSt', 'Illini', 'Tol', 'Mem'], 11.55, 'Full-Time');   // Ethan Hamby
+$glenn = Db::val("SELECT id FROM sheet_players WHERE name='Ameir Glenn'");
+$check($glenn, 'DL', ['GATech', 'MissSt', 'UNC']);
+$curves = json_decode(setting('curves'), true);
+foreach (['QB|QB|0', 'DL|interior|4', 'DL|interior|3', 'DL|edge|4'] as $k) echo "$k ", json_encode(array_slice($curves[$k] ?? [], 0, 6)), "\n";
