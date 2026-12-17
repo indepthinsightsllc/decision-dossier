@@ -19,7 +19,12 @@ final class Alerts {
             Db::insert('alerts', ['client_id' => $c['id'], 'offer_id' => $o['id'], 'kind' => $kind, 'message' => "{$c['sheet']['Name']} · {$o['school']}: $msg", 'created_at' => now()]);
             $made++;
           }
-          if ($msgs) self::email($c, $o, $msgs);
+          if ($msgs) {
+            $old = json_decode($prev, true);
+            $note = Updates::quick($c['sheet']['Name'], (string) (Db::val("SELECT name FROM schools WHERE ab=?", [$o['school']]) ?? $o['school']), $msgs, (int) $old['headline'], (int) $snap['headline']);
+            Db::insert('alerts', ['client_id' => $c['id'], 'offer_id' => $o['id'], 'kind' => 'update_note', 'message' => $note, 'created_at' => now(), 'seen' => 1]);
+            self::email($c, $o, $msgs, $note);
+          }
           if (!$msgs) continue;
         }
         Db::insert('snapshots', ['offer_id' => $o['id'], 'taken_at' => now(), 'result' => json_encode($snap)]);
@@ -42,9 +47,9 @@ final class Alerts {
     elseif ($m && $a['headline'] != $b['headline']) $m[] = ['predictor', "Playing Time Predictor now {$b['headline']}% (was {$a['headline']}%)"];
     return $m;
   }
-  private static function email(array $c, array $o, array $msgs): void {
+  private static function email(array $c, array $o, array $msgs, string $note = ''): void {
     $to = Db::val("SELECT email FROM users WHERE id=?", [$c['depth_lead_id']]); if (!$to) return;
-    $body = "Room change for {$c['sheet']['Name']} at {$o['school']}:\n\n" . implode("\n", array_map(fn($x) => '- ' . $x[1], $msgs)) . "\n\nAdmin: " . cfg('base_url') . "/admin/client/{$c['id']}\n";
+    $body = "Room change for {$c['sheet']['Name']} at {$o['school']}:\n\n" . implode("\n", array_map(fn($x) => '- ' . $x[1], $msgs)) . "\n\nReady to send to the agent/player:\n$note\n\nAdmin: " . cfg('base_url') . "/admin/client/{$c['id']}\n";
     @mail($to, "Dossier alert: {$c['sheet']['Name']} · {$o['school']}", $body, 'From: ' . cfg('mail_from'));
   }
 }

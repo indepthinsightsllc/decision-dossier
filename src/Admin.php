@@ -81,7 +81,7 @@ JS;
   }
 
   public static function home(array $me): string {
-    $alerts = Db::all("SELECT a.*, c.account_id FROM alerts a JOIN clients c ON c.id=a.client_id WHERE a.seen=0 ORDER BY a.id DESC LIMIT 50");
+    $alerts = Db::all("SELECT a.*, c.account_id FROM alerts a JOIN clients c ON c.id=a.client_id WHERE a.seen=0 AND a.kind<>'update_note' ORDER BY a.id DESC LIMIT 50");
     $al = $alerts ? '<div class="card alert"><b>' . count($alerts) . ' new room alerts</b><ul>' . implode('', array_map(fn($x) => '<li><a href="/admin/client/' . $x['client_id'] . '">' . h($x['message']) . '</a> <span class="mute">' . h($x['created_at']) . '</span></li>', $alerts))
       . '</ul>' . self::form('/admin/alerts/seen', '<button class="ghost">Mark all read</button>') . '</div>' : '';
     $rows = '';
@@ -144,11 +144,17 @@ JS . '</div>' : '';
         . self::form("/admin/offer/{$o['id']}/save", '<div class="row"><label>NIL hard dollars<input name="nil_amount" inputmode="numeric" value="' . h($o['nil_amount']) . '" placeholder="TBD"></label><label>Other NIL terms<input name="nil_notes" value="' . h($o['nil_notes']) . '"></label></div><button class="ghost">Save</button>')
         . '</td><td>' . $sign . '<br><br>' . self::form("/admin/offer/{$o['id']}/delete", '<button class="danger" onclick="return confirm(\'Remove this offer?\')">Remove</button>', 'inline') . '</td></tr>';
     }
-    $alerts = Db::all("SELECT * FROM alerts WHERE client_id=? ORDER BY id DESC LIMIT 30", [$c['id']]);
+    $alerts = Db::all("SELECT * FROM alerts WHERE client_id=? AND kind<>'update_note' ORDER BY id DESC LIMIT 30", [$c['id']]);
+    $notes = Db::all("SELECT * FROM alerts WHERE client_id=? AND kind='update_note' ORDER BY id DESC LIMIT 20", [$c['id']]);
+    try { $initial = $me ? Updates::initial($c) : ''; } catch (Throwable $e) { $initial = ''; }
+    $copy = '<button type="button" class="ghost" onclick="navigator.clipboard.writeText(this.previousElementSibling.value);this.textContent=\'Copied\'">Copy</button>';
+    $updates = '<h2>Written updates</h2><div class="card"><b>Initial look</b> <span class="mute">(edit before sending; rebuilt from the latest data each time you open this page)</span>'
+      . '<textarea style="min-height:320px;font-family:ui-monospace,monospace;font-size:13px">' . h($initial) . '</textarea>' . $copy . '</div>'
+      . ($notes ? '<div class="card"><b>Quick updates</b> <span class="mute">(1-2 lines, written when a room changes)</span>' . implode('', array_map(fn($n) => '<p class="mute" style="margin:12px 0 2px">' . h($n['created_at']) . '</p><textarea style="min-height:60px">' . h($n['message']) . '</textarea>' . $copy, $notes)) . '</div>' : '');
     $acct = Db::one("SELECT * FROM accounts WHERE id=?", [$c['account_id']]);
     $rating = $c['rating_override'] !== null ? (float) $c['rating_override'] : ($me ? Predictor::rating($me, $c['pos_group']) : 0);
     return self::page($name, '<p class="mute"><a href="/admin">Accounts</a> / <a href="/admin/account/' . $c['account_id'] . '">' . h($acct['name'] ?? '') . '</a></p>'
-      . '<h1>' . h($name) . '</h1><p class="mute">' . h(($me['Pos2'] ?? '') ?: $c['pos_group']) . ' · ' . h($me['School'] ?? '') . ' · ' . h($me['Year'] ?? '') . ' · RATING ' . number_format($rating, 2) . ($me ? '' : ' · <b>Not found in the latest sync</b>') . '</p>'
+      . '<h1>' . h($name) . '</h1><p class="mute">' . h(($me['Pos2'] ?? '') ?: $c['pos_group']) . ' · ' . h($me['School'] ?? '') . ' · ' . h($me['Year'] ?? '') . ' · RATING ' . number_format($rating, 2) . (($st = Predictor::stars($me)) ? ' · ' . (is_int($st) ? str_repeat('★', $st) : $st) : '') . ($me ? '' : ' · <b>Not found in the latest sync</b>') . '</p>'
       . '<div class="card"><b>Dossier link</b> (this player only)<p class="copy">' . h(self::link('/d/' . $c['token'])) . '</p><a class="btn ghost" href="/admin/client/' . $c['id'] . '/preview" target="_blank">Preview Dossier</a> '
       . self::form("/admin/client/{$c['id']}/passcode", '<label class="inline"><input type="checkbox" name="newlink" value="1" style="display:inline;width:auto"> Also make a new link</label> <button class="ghost">New passcode</button>', 'inline') . '</div>'
       . '<h2>Offers</h2><table><thead><tr><th>School</th><th>NIL</th><th></th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="3" class="mute">' . ($c['no_offers'] ? 'No current offers.' : 'No offers yet.') . '</td></tr>') . '</tbody></table>'
@@ -157,7 +163,7 @@ JS . '</div>' : '';
         . '<div class="row"><label>Depth Lead' . self::leads((int) $c['depth_lead_id']) . '</label><label>Rating override (blank = use the sheet)<input name="rating_override" value="' . h($c['rating_override']) . '"></label><label>2026 role override<select name="role_override">' . self::roles($c['role_override']) . '</select></label></div>'
         . '<label><input type="checkbox" name="no_offers" value="1" style="display:inline;width:auto"' . ($c['no_offers'] ? ' checked' : '') . '> No current offers</label>'
         . '<label>Internal notes (not shown on the Dossier)<textarea name="notes">' . h($c['notes']) . '</textarea></label><button>Save</button>') . '</div>'
-      . '<h2>Room alerts</h2>' . ($alerts ? '<table><tbody>' . implode('', array_map(fn($x) => '<tr><td>' . h($x['message']) . '</td><td class="mute">' . h($x['created_at']) . '</td></tr>', $alerts)) . '</tbody></table>' : '<p class="mute">No changes yet. Each sync compares every offer\'s room with the last snapshot.</p>')
+      . $updates . '<h2>Room alerts</h2>' . ($alerts ? '<table><tbody>' . implode('', array_map(fn($x) => '<tr><td>' . h($x['message']) . '</td><td class="mute">' . h($x['created_at']) . '</td></tr>', $alerts)) . '</tbody></table>' : '<p class="mute">No changes yet. Each sync compares every offer\'s room with the last snapshot.</p>')
       . '<h2>Remove</h2>' . self::form("/admin/client/{$c['id']}/delete", '<label style="max-width:300px">Remove this player: type DELETE<input name="confirm"></label><button class="danger">Remove player</button>'));
   }
 

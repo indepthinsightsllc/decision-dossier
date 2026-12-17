@@ -3,7 +3,7 @@ declare(strict_types=1);
 date_default_timezone_set('America/Chicago');
 $GLOBALS['CFG'] = require __DIR__ . '/../config.php';
 function cfg(string $k) { return $GLOBALS['CFG'][$k] ?? null; }
-foreach (['Db','Sheets','Sync','Predictor','Auth','Alerts','Dossier'] as $c) require_once __DIR__ . "/$c.php";
+foreach (['Db','Sheets','Sync','Predictor','Auth','Alerts','Dossier','Updates'] as $c) require_once __DIR__ . "/$c.php";
 function now(): string { return date('Y-m-d H:i:s'); }
 function setting(string $k): ?string { return Db::val("SELECT v FROM settings WHERE k=?", [$k]); }
 function set_setting(string $k, string $v): void { Db::upsert('settings', ['k' => $k, 'v' => $v], 'k'); }

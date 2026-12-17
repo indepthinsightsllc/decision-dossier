@@ -7,7 +7,7 @@ Private, passcode-protected Decision Dossiers for CFBDepth clients. Depth Leads 
 
 Data comes from the Google Sheets (position Player Databases and 700 MASTER), cached in MySQL every 15 minutes. The Playing Time Predictor follows the spec doc: 5,000 simulations per room, ranking on an adjusted rating that is never shown, with empirical FBS playing-time curves rebuilt on every sync. The season comes from the sheets' Control tab: while it says 26, a player returns in 2027 only with YER ≥ 2; at 27 the rule becomes YER ≥ 1.
 
-After every sync, each offer's room is compared with its last snapshot. New players, status changes, rating moves of 0.5+, departures, coaching changes and predictor moves of 10+ points create an alert in the admin and an email to the Depth Lead. Once an offer is marked Signed, the Dossier and alerts track only that school.
+After every sync, each offer's room is compared with its last snapshot. New players, status changes, rating moves of 0.5+, departures, coaching changes and predictor moves of 10+ points create an alert in the admin and an email to the Depth Lead. Each player's admin page also has **Written updates**: an editable initial look (top 4 schools, main competition, departures, staff, distance, NIL, things to watch) and a 1-2 line note for every room change, ready to copy to the agent or player. The note is also in the Depth Lead's alert email. Recruiting stars (R-Star) show for every player. Once an offer is marked Signed, the Dossier and alerts track only that school.
 
 ## Layout
 

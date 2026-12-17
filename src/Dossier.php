@@ -13,8 +13,10 @@ final class Dossier {
     $rows = Db::all("SELECT * FROM coaches WHERE LOWER(school)=LOWER(?)", [$school]);
     foreach ($roles as $want) {
       $w = strtolower($want);
+      $parts = fn($c) => preg_split('#[/,\s]+#', strtolower(str_replace('co-', '', $c['role'])));
       $hit = array_values(array_filter($rows, fn($c) => strtolower($c['role']) === $w))
-          ?: array_values(array_filter($rows, fn($c) => in_array($w, preg_split('#[/,\s]+#', strtolower(str_replace('co-', '', $c['role']))), true)));
+          ?: array_values(array_filter($rows, fn($c) => $parts($c)[0] === $w))           // OC/QB before HC/OC
+          ?: array_values(array_filter($rows, fn($c) => in_array($w, $parts($c), true)));
       if ($hit && strtoupper(trim($hit[0]['name'])) !== 'TBD') {
         $c = $hit[0]; $d = json_decode($c['data'], true);
         $prev = implode(', ', array_map(fn($p) => trim(($p[0] ?? '') . ' ' . ($p[1] ?? '') . ' (' . ($p[2] ?? '') . ')'), array_slice($d['past'] ?? [], 0, 2)));
@@ -42,8 +44,8 @@ final class Dossier {
       $oc = self::coach($o['school'], ['OC']) ?? ['n' => $sd['OFF Play Caller'] ?? 'TBD', 'prev' => ''];
       $dc = self::coach($o['school'], ['DC']) ?? ['n' => $sd['DEF Play Caller'] ?? 'TBD', 'prev' => ''];
       $mi = ($c['lat'] && ($z = Db::one("SELECT lat,lng FROM zips WHERE zip=?", [$sd['Zip'] ?? '']))) ? miles((float) $c['lat'], (float) $c['lng'], (float) $z['lat'], (float) $z['lng']) : null;
-      $pred = array_map(fn($p) => ['Name' => $p['name'], 'pos' => $p['pos'], 'OVER' => round($p['rating'], 2), 'tag' => $p['tag'], 'start' => $p['start'], 'snap' => $p['share'], 'me' => $p['me']], $r['predicted']);
-      $cur = array_map(fn($p) => ['name' => $p['name'], 'pos' => $p['pos'], 'yr' => $p['yr'], 'over' => $p['rating'], 'dc' => $p['dc'], 'role' => $p['role'], 'prev' => $p['prev'], 'status' => $p['status'], 'defp' => $p['share']], $r['current']);
+      $pred = array_map(fn($p) => ['Name' => $p['name'], 'pos' => $p['pos'], 'OVER' => round($p['rating'], 2), 'tag' => $p['tag'], 'start' => $p['start'], 'snap' => $p['share'], 'me' => $p['me'], 'stars' => $p['stars'] ?? null], $r['predicted']);
+      $cur = array_map(fn($p) => ['name' => $p['name'], 'pos' => $p['pos'], 'yr' => $p['yr'], 'over' => $p['rating'], 'dc' => $p['dc'], 'role' => $p['role'], 'prev' => $p['prev'], 'status' => $p['status'], 'defp' => $p['share'], 'stars' => $p['stars'] ?? null], $r['current']);
       $D[] = ['id' => 's' . $o['id'], 'ab' => $o['school'], 'name' => $s['name'], 'mascot' => $sd['Mascot Name'] ?? '', 'city' => trim(($sd['City'] ?? '') . ', ' . ($sd['State'] ?? ''), ', '),
         'conf' => $sd['Conference'] ?? '', 'c1' => $sd['Color'] ?? '#333', 'c2' => $sd['2nd Color'] ?? '#fff', 'stadium' => $sd['Stadium'] ?? '', 'cap' => number_format((int) ($sd['Capacity'] ?? 0)),
         'img' => self::logo($o['school']), 'nil' => $o['nil_amount'] !== null ? (int) $o['nil_amount'] : null, 'nilx' => $o['nil_notes'] ?: 'None yet', 'signed' => (bool) $o['signed'],
@@ -60,6 +62,7 @@ final class Dossier {
       'note' => 'Playing Time Predictor = ' . strtolower(Predictor::GROUPS[$g]['label']) . ' in 2027, from 5,000 simulations of each predicted room. Rooms update live as schools add transfers and signees.',
       'info' => [[$me['Pos2'] ?: $me['Pos'], 'Position'], [trim(($me['HT'] ?? '') . ' · ' . ($me['WT'] ?? ''), ' ·'), 'Height · weight'],
                  [max(0, $yer) . ' year' . ($yer == 1 ? '' : 's'), 'Eligibility left for 2027'], [number_format($rating, 2), 'CFBDepth RATING (0–20)'],
+                 [is_int($st = Predictor::stars($me)) ? str_repeat('★', $st) : ($st ?? '—'), 'Recruiting stars'],
                  [$me['School'] ?? '', '2026 role: ' . trim(($me['DC1'] ?? '') . ' ' . ($c['role_override'] ?: ($me['PT/Role Tag'] ?? '')))], [$home ?: '—', 'Hometown']]];
     return ['D' => $D, 'PL' => $PL];
   }

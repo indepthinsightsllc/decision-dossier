@@ -93,6 +93,9 @@ final class Predictor {
     return 'Returning';
   }
 
+  /** Recruiting stars from R-Star: 1-5, 'NR' when the sheet shows '-', null when blank. */
+  public static function stars(array $r) { $v = trim((string) ($r['R-Star'] ?? '')); return ctype_digit($v) && $v !== '0' ? (int) $v : ($v === '-' ? 'NR' : null); }
+
   /** Average share by rank across FBS rooms. Built during sync and stored in settings. */
   public static function buildCurves(): array {
     $schools = Db::all("SELECT ab, data FROM schools WHERE level='fbs'");
@@ -137,17 +140,17 @@ final class Predictor {
       if (self::subgroup($g, $d) !== $sub && !($g === 'DB' && $d === 'DB')) continue;
       $st = self::status($r); $rt = self::rating($r, $g);
       $current[] = ['name' => $r['Name'], 'pos' => $d, 'yr' => $r['Year'] ?? '', 'rating' => $rt, 'dc' => $r['DC1'] ?? '', 'role' => $r['PT/Role Tag'] ?? '',
-                    'prev' => $r['Prev School'] ?? '', 'share' => round(100 * self::f($r[self::GROUPS[$g]['share'] ?? ''] ?? 0)), 'status' => $st];
+                    'prev' => $r['Prev School'] ?? '', 'stars' => self::stars($r), 'share' => round(100 * self::f($r[self::GROUPS[$g]['share'] ?? ''] ?? 0)), 'status' => $st];
       if (!in_array($st, ['Returning','Incoming recruit','Incoming transfer'])) continue;
       $ret = $st === 'Returning';
-      $pool[] = ['name' => $r['Name'], 'pos' => $d, 'rating' => $rt, 'tag' => $st, 'me' => false,
+      $pool[] = ['name' => $r['Name'], 'pos' => $d, 'rating' => $rt, 'tag' => $st, 'me' => false, 'stars' => self::stars($r),
         'adj' => $rt + ($ret ? (self::EXP[$r['PT/Role Tag'] ?? ''] ?? 0) : 0.3 * ($st === 'Incoming transfer'))
                + (self::DEV[$ret ? ($r['Year'] ?? '') : 'FR'] ?? 0) + ($ret ? 0.4 * ($newStaff ? 0.5 : 1) : 0),
         'sd' => $st === 'Incoming recruit' ? 1.5 : ($ret ? 0.6 : 1.0)];
     }
     $myRating = $client['rating'] ?? self::rating($me, $g);
     $lvl = strtolower($me['Level'] ?? '');
-    $pool[] = ['name' => $me['Name'], 'pos' => $det, 'rating' => $myRating, 'tag' => 'Incoming transfer', 'me' => true,
+    $pool[] = ['name' => $me['Name'], 'pos' => $det, 'rating' => $myRating, 'tag' => 'Incoming transfer', 'me' => true, 'stars' => self::stars($me),
       'adj' => $myRating + (!empty($client['role']) ? (self::EXP[$client['role']] ?? 0) : self::blockedExperience($me, $g)),
       'sd' => $lvl === 'fbs' ? 0.9 : 1.3];
     $starters = self::starters($g, $sub, $style);

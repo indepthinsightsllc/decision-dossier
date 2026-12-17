@@ -101,6 +101,7 @@ const POS=PL.pos,M=PL.metric,SIDE=['QB','RB','WR','TE','OL'].includes(POS)?'off'
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const usd=n=>n==null?'TBD':'$'+n.toLocaleString('en-US');
 const me=s=>s.predicted.find(p=>p.Name===PL.name);
+const star=v=>v>=1?'★'.repeat(v):v==='NR'?'NR':'';
 const cls=st=>'s-'+st.split(' ')[0];
 const role=p=>p.start>=60?'Projected starter':p.start>=25?'Competing to start':'Rotation';
 document.getElementById('pname').textContent=PL.name;document.getElementById('lead').textContent=PL.lead;document.getElementById('pnote').textContent=PL.note;document.getElementById('pinfo').innerHTML=PL.info.map(([v,l])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
@@ -114,10 +115,10 @@ return `<section class="school band" id="${s.id}" style="--c:${s.c1}"><div class
 <p style="max-width:70ch">${M==='start'?`<b>${m.start}% chance to start.</b> ${m.start>=60?'Projects as the starter in this room.':'Would be in a real competition for the job.'} Projected snap share: ${m.snap}%.`:`<b>${m.snap}% projected snap share.</b> ${m.start}% chance to be one of the ${s.starters} starters at ${esc(PL.room||POS)}${s.dfs&&SIDE==='def'?' in this '+esc(s.dfs)+' front':''}.`}</p>
 <div class="cols">
 <div><h3>Predicted 2027 room${PL.room?' · '+esc(PL.room):''}</h3><p class="note">${M==="start"?"Chance to win the starting job.":esc(PL.metricName)+"."} Our player is highlighted.</p>
-${s.predicted.filter((p,i)=>p[M]>0||i<4).slice(0,8).map(p=>`<div class="row${p.Name===PL.name?' me':''}"><span>${esc(p.Name)}<br><span class="st ${p.Name===PL.name?'s-You':cls(p.tag)}">${p.Name===PL.name?'Incoming transfer':esc(p.tag)}</span> <span class="note">${p.pos&&PL.poscol?esc(p.pos)+' · ':''}RATING ${p.OVER.toFixed(2)}</span></span><div class="bar"><i style="width:${p[M]}%"></i></div><em>${p[M]}%</em></div>`).join('')}
+${s.predicted.filter((p,i)=>p[M]>0||i<4).slice(0,8).map(p=>`<div class="row${p.Name===PL.name?' me':''}"><span>${esc(p.Name)}<br><span class="st ${p.Name===PL.name?'s-You':cls(p.tag)}">${p.Name===PL.name?'Incoming transfer':esc(p.tag)}</span> <span class="note">${p.pos&&PL.poscol?esc(p.pos)+' · ':''}RATING ${p.OVER.toFixed(2)}${star(p.stars)?' · '+star(p.stars):''}</span></span><div class="bar"><i style="width:${p[M]}%"></i></div><em>${p[M]}%</em></div>`).join('')}
 <h3>Current room and 2027 status</h3>
-<div class="scroll"><table class="stack"><thead><tr><th>Player</th>${PL.poscol?'<th>Pos</th>':''}<th>Yr</th><th>RATING</th><th>2026 role</th>${PL.snapcol?'<th>2026 snap %</th>':''}<th>2027 status</th></tr></thead><tbody>
-${s.current.map(p=>`<tr><td>${esc(p.name)}${p.prev?` <span class="note">(from ${esc(p.prev)})</span>`:''}</td>${PL.poscol?`<td>${esc(p.pos)}</td>`:''}<td>${esc(p.yr)}</td><td>${p.over.toFixed(2)}</td><td>${esc([p.dc,p.role].filter(Boolean).join(' · ')||'Signee')}</td>${PL.snapcol?`<td>${p.status==='Incoming recruit'?'':p.defp+'%'}</td>`:''}<td><span class="st ${cls(p.status)}">${esc(p.status)}</span></td></tr>`).join('')}
+<div class="scroll"><table class="stack"><thead><tr><th>Player</th>${PL.poscol?'<th>Pos</th>':''}<th>Yr</th><th>RATING</th><th>Stars</th><th>2026 role</th>${PL.snapcol?'<th>2026 snap %</th>':''}<th>2027 status</th></tr></thead><tbody>
+${s.current.map(p=>`<tr><td>${esc(p.name)}${p.prev?` <span class="note">(from ${esc(p.prev)})</span>`:''}</td>${PL.poscol?`<td>${esc(p.pos)}</td>`:''}<td>${esc(p.yr)}</td><td>${p.over.toFixed(2)}</td><td>${star(p.stars)}</td><td>${esc([p.dc,p.role].filter(Boolean).join(' · ')||'Signee')}</td>${PL.snapcol?`<td>${p.status==='Incoming recruit'?'':p.defp+'%'}</td>`:''}<td><span class="st ${cls(p.status)}">${esc(p.status)}</span></td></tr>`).join('')}
 </tbody></table></div></div>
 <div><h3>Other factors</h3><div class="kv">
 <div><b>${s.mi==null?"—":s.mi.toLocaleString()+" mi"}</b><span>From ${esc(PL.home)}</span></div>
