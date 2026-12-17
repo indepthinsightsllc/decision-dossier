@@ -8,11 +8,15 @@ final class Dossier {
     $c['sheet'] = $row ? json_decode($row['data'], true) : null;
     return $c;
   }
+  /** Role match is loose because Coaches Import uses OC, co-OC, OC/WR, Co-DC and similar. School codes match case-insensitively (GASt vs GaSt). */
   public static function coach(string $school, array $roles): ?array {
-    foreach ($roles as $r) {
-      $c = Db::one("SELECT * FROM coaches WHERE school=? AND role=?", [$school, $r]);
-      if ($c) {
-        $d = json_decode($c['data'], true);
+    $rows = Db::all("SELECT * FROM coaches WHERE LOWER(school)=LOWER(?)", [$school]);
+    foreach ($roles as $want) {
+      $w = strtolower($want);
+      $hit = array_values(array_filter($rows, fn($c) => strtolower($c['role']) === $w))
+          ?: array_values(array_filter($rows, fn($c) => in_array($w, preg_split('#[/,\s]+#', strtolower(str_replace('co-', '', $c['role']))), true)));
+      if ($hit && strtoupper(trim($hit[0]['name'])) !== 'TBD') {
+        $c = $hit[0]; $d = json_decode($c['data'], true);
         $prev = implode(', ', array_map(fn($p) => trim(($p[0] ?? '') . ' ' . ($p[1] ?? '') . ' (' . ($p[2] ?? '') . ')'), array_slice($d['past'] ?? [], 0, 2)));
         return ['n' => $c['name'], 'hired' => $d['hired'] ?? '', 'ten' => is_numeric($d['tenure'] ?? '') ? ((int) $d['tenure'] + 1) . self::ord((int) $d['tenure'] + 1) . ' season' : '', 'st' => $d['status'] ?? '', 'prev' => $prev];
       }
@@ -35,8 +39,8 @@ final class Dossier {
       $sd = json_decode($s['data'], true);
       $r = Predictor::room(['sheet' => $me, 'group' => $g, 'rating' => $c['rating_override'] !== null ? (float) $c['rating_override'] : null, 'role' => $c['role_override']], $o['school']);
       $hc = self::coach($o['school'], ['HC']) ?? ['n' => $sd['Head Coach'] ?? '', 'hired' => '', 'ten' => '', 'st' => $sd['Status'] ?? '', 'prev' => ''];
-      $oc = self::coach($o['school'], ['OC', 'Co-OC']) ?? ['n' => $sd['OFF Play Caller'] ?? 'TBD', 'prev' => ''];
-      $dc = self::coach($o['school'], ['DC', 'Co-DC']) ?? ['n' => $sd['DEF Play Caller'] ?? 'TBD', 'prev' => ''];
+      $oc = self::coach($o['school'], ['OC']) ?? ['n' => $sd['OFF Play Caller'] ?? 'TBD', 'prev' => ''];
+      $dc = self::coach($o['school'], ['DC']) ?? ['n' => $sd['DEF Play Caller'] ?? 'TBD', 'prev' => ''];
       $mi = ($c['lat'] && ($z = Db::one("SELECT lat,lng FROM zips WHERE zip=?", [$sd['Zip'] ?? '']))) ? miles((float) $c['lat'], (float) $c['lng'], (float) $z['lat'], (float) $z['lng']) : null;
       $pred = array_map(fn($p) => ['Name' => $p['name'], 'pos' => $p['pos'], 'OVER' => round($p['rating'], 2), 'tag' => $p['tag'], 'start' => $p['start'], 'snap' => $p['share'], 'me' => $p['me']], $r['predicted']);
       $cur = array_map(fn($p) => ['name' => $p['name'], 'pos' => $p['pos'], 'yr' => $p['yr'], 'over' => $p['rating'], 'dc' => $p['dc'], 'role' => $p['role'], 'prev' => $p['prev'], 'status' => $p['status'], 'defp' => $p['share']], $r['current']);

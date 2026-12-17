@@ -9,7 +9,7 @@ final class Alerts {
       if (array_filter($offers, fn($o) => $o['signed'])) $offers = array_filter($offers, fn($o) => $o['signed']); // after signing, watch only that school
       foreach ($offers as $o) {
         $r = Predictor::room(['sheet' => $c['sheet'], 'group' => $c['pos_group'], 'rating' => $c['rating_override'] !== null ? (float) $c['rating_override'] : null, 'role' => $c['role_override']], $o['school']);
-        $hc = Dossier::coach($o['school'], ['HC'])['n'] ?? ''; $co = Dossier::coach($o['school'], in_array($c['pos_group'], Dossier::DEF) ? ['DC','Co-DC'] : ['OC','Co-OC'])['n'] ?? '';
+        $hc = Dossier::coach($o['school'], ['HC'])['n'] ?? ''; $co = Dossier::coach($o['school'], in_array($c['pos_group'], Dossier::DEF) ? ['DC'] : ['OC'])['n'] ?? '';
         $snap = ['headline' => $r['headline'], 'hc' => $hc, 'coord' => $co,
                  'room' => array_column(array_map(fn($p) => ['k' => $p['name'], 'status' => $p['status'], 'rating' => round($p['rating'], 2)], $r['current']), null, 'k')];
         $prev = Db::val("SELECT result FROM snapshots WHERE offer_id=? ORDER BY id DESC LIMIT 1", [$o['id']]);

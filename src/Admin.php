@@ -88,6 +88,9 @@ JS;
     foreach (Db::all("SELECT a.*, u.name lead, (SELECT COUNT(*) FROM clients c WHERE c.account_id=a.id) n FROM accounts a LEFT JOIN users u ON u.id=a.depth_lead_id ORDER BY a.name") as $a)
       $rows .= '<tr><td><a href="/admin/account/' . $a['id'] . '">' . h($a['name']) . '</a></td><td>' . ($a['kind'] === 'agent' ? 'Agent' : 'Individual') . '</td><td>' . (int) $a['n'] . '</td><td>' . h($a['lead']) . '</td></tr>';
     $sync = setting('last_sync');
+    $ci = json_decode(setting('coach_issues') ?? '[]', true) ?: [];
+    $al .= $ci ? '<details class="card"><summary><b>' . count($ci) . ' coaching mismatches between the Schools tab and Coaches Import</b></summary><table><tbody>'
+      . implode('', array_map(fn($x) => '<tr><td>' . h($x[0]) . '</td><td>' . h($x[1]) . '</td><td>' . h($x[2]) . '</td><td>' . h($x[3]) . '</td></tr>', $ci)) . '</tbody></table></details>' : '';
     return self::page('Decision Dossier', '<h1>Accounts</h1><p class="mute">Last sheet sync: ' . h($sync ?: 'never') . ' · Season ' . h(setting('season') ?? '26') . '</p>' . $al
       . '<table><thead><tr><th>Name</th><th>Type</th><th>Players</th><th>Depth Lead</th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="4" class="mute">No accounts yet.</td></tr>') . '</tbody></table>'
       . '<h2>New account</h2><div class="card">' . self::form('/admin/account/new', '<div class="row"><label>Type<select name="kind"><option value="individual">Individual (player or parent)</option><option value="agent">Agent (many players)</option></select></label>'

@@ -46,9 +46,32 @@ final class Sync {
     $out['schools'] = self::schools(self::raw($m, 'Schools!A1:CZ'));
     $out['coaches'] = self::coaches(self::raw($m, "'Coaches Import'!A1:AJ"));
     $out['season'] = self::season(self::raw(cfg('sheets')['positions']['QB']['id'], 'Control!A1:F10'));
+    $out['coach_issues'] = count(self::coachCheck());
     Predictor::buildCurves();
     set_setting('last_sync', now());
     return $out;
+  }
+  /** Flags FBS schools where the Schools tab and Coaches Import disagree on the head coach or coordinators. Shown in the admin. */
+  public static function coachCheck(): array {
+    $norm = fn($n) => preg_replace('/[^a-z]/', '', strtolower(preg_replace('/\b(jr|sr|ii|iii|iv)\b\.?/i', '', (string) $n)));
+    $issues = [];
+    foreach (Db::all("SELECT ab,name,data FROM schools WHERE LOWER(level)='fbs' ORDER BY name") as $s) {
+      $d = json_decode($s['data'], true);
+      $hc = Dossier::coach($s['ab'], ['HC']); $oc = Dossier::coach($s['ab'], ['OC']); $dc = Dossier::coach($s['ab'], ['DC']);
+      $all = array_map(fn($r) => $norm($r['name']), Db::all("SELECT name FROM coaches WHERE LOWER(school)=LOWER(?)", [$s['ab']]));
+      $hcS = trim($d['Head Coach'] ?? '');
+      if (!$hc && in_array(strtoupper($hcS), ['', 'TBD'], true)) {}
+      elseif (!$hc) $issues[] = [$s['name'], 'Head coach', "Schools tab: $hcS", 'No HC row in Coaches Import'];
+      elseif ($hcS && $norm($hcS) !== $norm($hc['n'])) $issues[] = [$s['name'], 'Head coach', "Schools tab: $hcS", "Coaches Import: {$hc['n']}"];
+      foreach ([['OFF Play Caller', $oc, 'OC', 'Offense play caller'], ['DEF Play Caller', $dc, 'DC', 'Defense play caller']] as [$col, $co, $r, $lab]) {
+        $pc = trim($d[$col] ?? '');
+        if ($pc === '' || strtoupper($pc) === 'TBD' || strtoupper($pc) === 'NULL') continue;
+        if (!in_array($norm($pc), $all, true)) $issues[] = [$s['name'], $lab, "Schools tab: $pc", 'Not on this school in Coaches Import'];
+        elseif ($co && $norm($pc) !== $norm($co['n']) && $norm($pc) !== $norm($hc['n'] ?? '')) $issues[] = [$s['name'], $lab, "Schools tab: $pc", "Coaches Import $r: {$co['n']}"];
+      }
+    }
+    set_setting('coach_issues', json_encode($issues));
+    return $issues;
   }
   /** The sheets' Control tab holds the current season (26 now, 27 after late February). */
   public static function season(array $vals): string {
