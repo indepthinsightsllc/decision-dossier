@@ -7,7 +7,7 @@ final class Admin {
   public static function page(string $title, string $body, bool $nav = true): string {
     $flash = ''; Auth::start();
     if (!empty($_SESSION['flash'])) { $flash = '<div class="flash">' . h($_SESSION['flash']) . '</div>'; unset($_SESSION['flash']); }
-    $menu = $nav ? '<nav><a href="/admin" class="brand">CFB DEPTH<small>Decision Dossier admin</small></a><a href="/admin">Accounts</a><a href="/admin/team">Team</a><a href="/admin/logout">Sign out</a></nav>' : '';
+    $menu = $nav ? '<nav><a href="/admin" class="brand">CFB DEPTH<small>Decision Dossier admin</small></a><a href="/admin">Accounts' . self::badge() . '</a><a href="/admin/team">Team</a><a href="/admin/logout">Sign out</a></nav>' : '';
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
       . '<title>' . h($title) . '</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@500&display=swap" rel="stylesheet"><style>' . self::CSS . '</style></head><body>' . $menu . '<main>' . $flash . $body . '</main></body></html>';
   }
@@ -34,6 +34,11 @@ button:hover,.btn:hover{background:#0047d6}.ghost{background:#fff;color:var(--ac
 #results div{padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer}#results div:hover{background:#eff6ff}
 CSS;
 
+  /** Unread room alerts, shown as a red count next to Accounts on every admin page. */
+  public static function badge(): string {
+    try { $n = (int) Db::val("SELECT COUNT(*) FROM alerts WHERE seen=0 AND kind<>'update_note'"); } catch (Throwable $e) { $n = 0; }
+    return $n ? ' <span title="Unread room alerts" style="display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:#dc2626;color:#fff;font-size:12px;line-height:20px;text-align:center">' . $n . '</span>' : '';
+  }
   public static function form(string $action, string $inner, string $cls = ''): string {
     return '<form method="post" action="' . h($action) . '" class="' . $cls . '"><input type="hidden" name="csrf" value="' . h(Auth::csrf()) . '">' . $inner . '</form>';
   }
@@ -213,6 +218,7 @@ JS . '</div>' : '';
   public static function team(): string {
     $rows = implode('', array_map(fn($u) => '<tr><td>' . h($u['name']) . '</td><td>' . h($u['email']) . '</td></tr>', Db::all("SELECT name,email FROM users ORDER BY name")));
     return self::page('Team', '<h1>Team</h1><p class="mute">Depth Leads who can sign in. Alerts go to each player\'s Depth Lead by email.</p><table><tbody>' . $rows . '</tbody></table>'
+      . '<h2>Test alert email</h2><div class="card">' . self::form('/admin/team/test', '<p class="mute" style="margin-top:0">Sends a sample alert to your own sign-in email, from ' . h(cfg('mail_from')) . '. Check spam if it doesn\'t arrive within a few minutes.</p><button class="ghost">Send test email</button>') . '</div>'
       . '<h2>Add or reset a team member</h2><div class="card">' . self::form('/admin/team', '<div class="row"><label>Name<input name="name" required></label><label>Email<input name="email" type="email" required></label><label>Password (10+ characters)<input name="password" type="password" required minlength="10"></label></div><button>Save</button>') . '</div>');
   }
 

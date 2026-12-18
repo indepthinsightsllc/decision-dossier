@@ -79,6 +79,10 @@ try {
     }
     if ($is('/admin/alerts/seen') && $post) { Db::q("UPDATE alerts SET seen=1"); $go('/admin'); }
 
+    if ($is('/admin/team/test') && $post) {
+      $ok = @mail($me['email'], 'Dossier alert test', "This is a test of Decision Dossier alert emails.\n\nReal alerts list each room change and include a ready-to-send note for the agent.\n\nAdmin: " . cfg('base_url') . "/admin\n", 'From: ' . cfg('mail_from'));
+      $go('/admin/team', $ok ? "Test email sent to {$me['email']}. Check spam if it doesn't arrive in a few minutes." : 'The server could not send mail. Check that mail_from in config.php is an address on cfbdepth.com.');
+    }
     if ($is('/admin/team')) {
       if ($post) {
         $email = strtolower(trim($_POST['email'] ?? ''));
