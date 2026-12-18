@@ -27,4 +27,6 @@ return [
   'mail_from' => 'dossier@cfbdepth.com',
   // Long random text, used once to open https://dossier.cfbdepth.com/setup?key=...  Delete this line after setup.
   'setup_key' => '',
+  // Set to true only while troubleshooting: shows the error message on screen.
+  'debug' => false,
 ];

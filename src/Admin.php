@@ -128,8 +128,8 @@ JS;
     $al = $alerts ? '<div class="card alert"><b>' . count($alerts) . ' new room alerts</b><ul>' . implode('', array_map(fn($x) => '<li><a href="/admin/client/' . $x['client_id'] . '">' . h($x['message']) . '</a> <span class="mute">' . h($x['created_at']) . '</span></li>', $alerts))
       . '</ul>' . self::form('/admin/alerts/seen', '<button class="ghost">Mark all read</button>') . '</div>' : '';
     $rows = '';
-    foreach (Db::all("SELECT a.*, u.name lead, (SELECT COUNT(*) FROM clients c WHERE c.account_id=a.id) n FROM accounts a LEFT JOIN users u ON u.id=a.depth_lead_id ORDER BY a.name") as $a)
-      $rows .= '<tr><td><a href="/admin/account/' . $a['id'] . '">' . h($a['name']) . '</a></td><td>' . ($a['kind'] === 'agent' ? 'Agent' : 'Individual') . '</td><td>' . (int) $a['n'] . '</td><td>' . h($a['lead']) . '</td></tr>';
+    foreach (Db::all("SELECT a.*, u.name AS lead_name, (SELECT COUNT(*) FROM clients c WHERE c.account_id=a.id) n FROM accounts a LEFT JOIN users u ON u.id=a.depth_lead_id ORDER BY a.name") as $a)
+      $rows .= '<tr><td><a href="/admin/account/' . $a['id'] . '">' . h($a['name']) . '</a></td><td>' . ($a['kind'] === 'agent' ? 'Agent' : 'Individual') . '</td><td>' . (int) $a['n'] . '</td><td>' . h($a['lead_name']) . '</td></tr>';
     $sync = setting('last_sync');
     $ci = json_decode(setting('coach_issues') ?? '[]', true) ?: [];
     $al .= $ci ? '<details class="card"><summary><b>' . count($ci) . ' coaching mismatches between the Schools tab and Coaches Import</b></summary><table><tbody>'

@@ -184,4 +184,5 @@ try {
 } catch (Throwable $e) {
   error_log((string) $e);
   http_response_code(500); echo 'Something went wrong. The error was logged.';
+  if (cfg('debug')) echo '<pre>' . h($e->getMessage() . "\n" . $e->getFile() . ':' . $e->getLine()) . '</pre>';
 }
