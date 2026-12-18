@@ -7,26 +7,31 @@ final class Admin {
   public static function page(string $title, string $body, bool $nav = true): string {
     $flash = ''; Auth::start();
     if (!empty($_SESSION['flash'])) { $flash = '<div class="flash">' . h($_SESSION['flash']) . '</div>'; unset($_SESSION['flash']); }
-    $menu = $nav ? '<nav><a href="/admin"><b>Decision Dossier</b></a><a href="/admin">Accounts</a><a href="/admin/team">Team</a><a href="/admin/logout">Sign out</a></nav>' : '';
+    $menu = $nav ? '<nav><a href="/admin" class="brand">CFB DEPTH<small>Decision Dossier admin</small></a><a href="/admin">Accounts</a><a href="/admin/team">Team</a><a href="/admin/logout">Sign out</a></nav>' : '';
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
-      . '<title>' . h($title) . '</title><style>' . self::CSS . '</style></head><body>' . $menu . '<main>' . $flash . $body . '</main></body></html>';
+      . '<title>' . h($title) . '</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@500&display=swap" rel="stylesheet"><style>' . self::CSS . '</style></head><body>' . $menu . '<main>' . $flash . $body . '</main></body></html>';
   }
   const CSS = <<<'CSS'
-:root{--ink:#14201b;--mute:#5d6b65;--line:#d9e0dc;--bg:#f5f7f6;--acc:#1f6f4a;--warn:#b4441f}
-*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg)}
-nav{display:flex;gap:18px;align-items:center;padding:12px 24px;background:#10241b;flex-wrap:wrap}nav a{color:#dfe9e4;text-decoration:none}nav a:first-child{margin-inline-end:auto;color:#fff}
-main{max-width:1060px;margin:0 auto;padding:24px}h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 10px}
-.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px}
-table{width:100%;border-collapse:collapse;background:#fff}th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
-label{display:block;font-size:13px;color:var(--mute);margin-bottom:10px}input,select,textarea{display:block;width:100%;margin-top:3px;padding:8px 10px;border:1px solid #b9c4bf;border-radius:6px;font:inherit;color:inherit;background:#fff}
+:root{--ink:#111827;--mute:#6b7280;--line:#e5e7eb;--bg:#f9fafb;--acc:#0057ff;--navy:#1a1a2e;--warn:#c2410c}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+h1,h2,.brand{font-family:"Barlow Condensed",Inter,sans-serif;color:var(--navy)}
+nav{display:flex;gap:20px;align-items:center;padding:12px 24px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}nav a{color:#374151;text-decoration:none;font-weight:600;font-size:14px}nav a:hover{color:var(--acc)}
+nav a:first-child{margin-inline-end:auto}.brand{font-size:24px;font-weight:700;line-height:1}.brand small{display:block;font:600 10px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+main{max-width:1060px;margin:0 auto;padding:28px 24px}h1{font-size:34px;margin:0 0 4px;font-weight:700}h2{font-size:23px;margin:30px 0 10px;font-weight:700}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px;box-shadow:0 1px 2px #0000000d}
+table{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}th,td{text-align:start;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border-bottom:0}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);background:var(--bg)}
+a{color:var(--acc)}label{display:block;font-size:12px;font-weight:600;color:var(--mute);margin-bottom:10px}
+input,select,textarea{display:block;width:100%;margin-top:4px;padding:9px 11px;border:1px solid #d1d5db;border-radius:8px;font:inherit;color:inherit;background:#fff}
+input:focus,select:focus,textarea:focus{outline:2px solid #bfdbfe;border-color:var(--acc)}
 textarea{min-height:70px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
-button,.btn{display:inline-block;padding:8px 14px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:#fff;font:inherit;cursor:pointer;text-decoration:none}
-.ghost{background:#fff;color:var(--acc)}.danger{background:#fff;color:var(--warn);border-color:var(--warn)}
-.flash{background:#e6f4ec;border:1px solid #9cd1b4;padding:10px 14px;border-radius:8px;margin-bottom:16px;font-weight:600}
-.mute{color:var(--mute);font-size:13px}.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;background:#e8ecea}.signed{background:#f6dcc6;color:#8a3b0c}
-.copy{font-family:ui-monospace,monospace;font-size:13px;background:#f0f3f1;padding:6px 8px;border-radius:6px;word-break:break-all}
+button,.btn{display:inline-block;padding:9px 16px;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:#fff;font:600 14px Inter,sans-serif;cursor:pointer;text-decoration:none}
+button:hover,.btn:hover{background:#0047d6}.ghost{background:#fff;color:var(--acc)}.ghost:hover{background:#eff6ff}.danger{background:#fff;color:var(--warn);border-color:#fdba74}
+.flash{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;padding:10px 14px;border-radius:8px;margin-bottom:16px;font-weight:600}
+.mute{color:var(--mute);font-size:13px}.pill{display:inline-block;padding:1px 8px;border-radius:5px;font-size:12px;font-weight:600;background:#f3f4f6}.signed{background:#fefce8;color:#a16207;border:1px solid #fde68a}
+.copy{font-family:"Roboto Mono",ui-monospace,monospace;font-size:13px;background:var(--bg);border:1px solid var(--line);padding:8px 10px;border-radius:8px;word-break:break-all}
 .inline{display:inline}.alert{border-inline-start:4px solid var(--warn)}
-#results div{padding:6px 8px;border-bottom:1px solid var(--line);cursor:pointer}#results div:hover{background:#eef5f1}
+#results div{padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer}#results div:hover{background:#eff6ff}
 CSS;
 
   public static function form(string $action, string $inner, string $cls = ''): string {
@@ -69,13 +74,13 @@ JS;
   public static function gatePage(string $title, ?bool $wrong): string {
     $form = $wrong === null ? '' : self::form('', '<label>Passcode<input name="passcode" inputmode="numeric" autocomplete="one-time-code" required autofocus></label>'
       . ($wrong ? '<p style="color:var(--warn)">That passcode is not right.</p>' : '') . '<button>Open</button>');
-    return self::page($title, '<div class="card" style="max-width:380px;margin:80px auto;text-align:center"><p class="mute" style="text-transform:uppercase;letter-spacing:.08em;font-weight:700">CFBDepth</p><h1>' . h($title) . '</h1>'
+    return self::page($title, '<div class="card" style="max-width:400px;margin:80px auto;text-align:center;padding:28px"><div class="brand" style="font-size:30px">CFB DEPTH<small>Private Decision Dossier</small></div><h1>' . h($title) . '</h1>'
       . ($wrong === null ? '' : '<p class="mute">Enter the passcode from your Depth Lead.</p>') . $form . '</div>', false);
   }
 
   public static function agentBar(array $a, array $players, int $pick): string {
     $o = ''; foreach ($players as $p) $o .= '<option value="' . (int) $p['id'] . '"' . ((int) $p['id'] === $pick ? ' selected' : '') . '>' . h($p['name'] ?? 'Player') . '</option>';
-    return '<div style="background:#0b1a13;color:#fff;padding:10px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font:15px system-ui,sans-serif">'
+    return '<div style="background:#1a1a2e;color:#fff;padding:10px max(4vw,16px);display:flex;gap:12px;align-items:center;flex-wrap:wrap;font:600 14px Inter,system-ui,sans-serif">'
       . '<b>' . h($a['name']) . '</b><label style="display:flex;gap:8px;align-items:center;margin-inline-start:auto">Player'
       . '<select onchange="location.search=\'?p=\'+this.value" style="padding:6px 8px;border-radius:6px;font:inherit">' . $o . '</select></label></div>';
   }
