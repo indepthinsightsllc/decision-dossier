@@ -23,19 +23,14 @@ secrets/      Google service-account key (never committed)
 
 ## Deploy on SiteGround
 
-1. **Subdomain.** Site Tools → Domain → Subdomains: create `dossier.cfbdepth.com`. Upload this repo to a folder outside `public_html` (for example `~/decision-dossier`) by SFTP or Git, then point the subdomain's document root to `~/decision-dossier/public`. Turn on the free SSL certificate for the subdomain.
-2. **Database.** Site Tools → MySQL: create a database and user, give the user all privileges on it.
-3. **Google access.** In Google Cloud, create a service account, enable the Google Sheets API, and download a JSON key. Upload it to `~/decision-dossier/secrets/google-service-account.json`. Share each Player Database sheet and 700 MASTER with the service account's email as **Viewer**.
-4. **Config.** Copy `config.sample.php` to `config.php` and fill in the database and `base_url`.
-5. **Install** (Site Tools → Devs → SSH, or ask SiteGround support to run it):
-   ```
-   cd ~/decision-dossier
-   php bin/install.php "Your Name" you@cfbdepth.com
-   php bin/load_zips.php
-   php cron/sync.php
-   ```
-6. **Cron.** Site Tools → Devs → Cron Jobs, every 15 minutes: `php ~/decision-dossier/cron/sync.php >> ~/decision-dossier/sync.log 2>&1`
-7. Sign in at `https://dossier.cfbdepth.com/admin`, add Jack and Ryan under **Team**, then create accounts.
+Full click-by-click guide: "Decision Dossier: SiteGround setup guide" (Claude Doc). In short:
+
+1. Site Tools: create subdomain `dossier`, Let's Encrypt SSL, PHP 8.2+, a MySQL database and user.
+2. Google Cloud: enable the Sheets API, create a service account and a JSON key, and share the 11 sheets with it as Viewer.
+3. Upload this repo to `www/dossier.cfbdepth.com/` and move `public/index.php` and `public/.htaccess` into `public_html/`.
+4. Copy `config.sample.php` to `config.php` and fill it in, including a temporary `setup_key`. Put the key at `secrets/google-service-account.json`.
+5. Open `/setup?key=<setup_key>` to create the tables and the first admin, load zip codes and run the first sync. Then delete `setup_key`.
+6. Cron, every 15 minutes: `php /home/customer/www/dossier.cfbdepth.com/cron/sync.php >> /home/customer/www/dossier.cfbdepth.com/sync.log 2>&1`
 
 ## Local test
 
