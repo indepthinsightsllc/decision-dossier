@@ -38,6 +38,14 @@ try {
     exit(str_replace('<!--TOPBAR-->', Admin::agentBar($a, $players, $pick), $html));
   }
 
+  // ---------- One-time web setup (no SSH needed). Works only while 'setup_key' is set in config.php ----------
+  if ($is('/setup')) {
+    header('X-Robots-Tag: noindex');
+    $key = (string) cfg('setup_key');
+    if (strlen($key) < 16 || !hash_equals($key, (string) ($_GET['key'] ?? ''))) { http_response_code(404); exit('Not found'); }
+    exit(Admin::setup($post));
+  }
+
   // ---------- Admin ----------
   if ($path === '/' ) { header('Location: /admin'); exit; }
   if ($is('/admin/login')) {

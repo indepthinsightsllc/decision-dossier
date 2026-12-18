@@ -8,7 +8,7 @@ return [
   ],
   'base_url' => 'https://dossier.cfbdepth.com',
   // Google service account JSON key (read-only access to the sheets). Keep outside public/.
-  'google_key_file' => __DIR__ . '/secrets/google-service-account.json',
+  'google_key_file' => __DIR__ . '/secrets/google-service-account.json', // upload the JSON key here
   'sheets' => [
     'positions' => [
       'QB' => ['id' => '1S-etUuiZOxcMrcdyilrPeCI3naS9UHJu7dufEtRRHgo', 'tab' => 'QB'],
@@ -25,4 +25,6 @@ return [
     'master' => '1Py9PYBqJDhWyXe0RjAk8mkzaeohL4kqSkKckGfwvYiw', // 700 MASTER (Schools, Coaches Import)
   ],
   'mail_from' => 'dossier@cfbdepth.com',
+  // Long random text, used once to open https://dossier.cfbdepth.com/setup?key=...  Delete this line after setup.
+  'setup_key' => '',
 ];

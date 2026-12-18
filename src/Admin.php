@@ -65,6 +65,44 @@ c.addEventListener('change',go);s.addEventListener('change',go)}</script>
 JS;
   }
 
+  /** One-time setup page: tables, first admin, zip codes, first sheet sync. */
+  public static function setup(bool $post): string {
+    @set_time_limit(600);
+    $log = [];
+    $step = function (string $label, callable $fn) use (&$log) {
+      try { $r = $fn(); $log[] = "✓ $label" . ($r !== null ? ": $r" : ''); return true; }
+      catch (Throwable $e) { $log[] = "✗ $label: " . $e->getMessage(); return false; }
+    };
+    $step('PHP ' . PHP_VERSION . ' with curl, openssl, PDO MySQL and zip', function () {
+      foreach (['curl', 'openssl', 'pdo_mysql', 'zip'] as $x) if (!extension_loaded($x)) throw new RuntimeException("missing PHP extension $x");
+      if (PHP_VERSION_ID < 80100) throw new RuntimeException('PHP 8.1 or newer is needed'); return null; });
+    $step('Database connection and tables', function () { Db::migrate(); return null; });
+    $step('Google key file', function () { $k = json_decode((string) @file_get_contents(cfg('google_key_file')), true);
+      if (empty($k['client_email'])) throw new RuntimeException('not found at ' . cfg('google_key_file')); return 'share the sheets with ' . $k['client_email']; });
+    $form = '';
+    if ($post) {
+      $email = strtolower(trim($_POST['email'] ?? '')); $pw = $_POST['password'] ?? '';
+      if (filter_var($email, FILTER_VALIDATE_EMAIL) && strlen($pw) >= 10) {
+        $step("Admin user $email", function () use ($email, $pw) { Db::upsert('users', ['email' => $email, 'name' => trim($_POST['name'] ?? 'Admin'), 'pass_hash' => password_hash($pw, PASSWORD_DEFAULT), 'created_at' => now()], 'email'); return null; });
+      } elseif ($email || $pw) $log[] = '✗ Admin user: use a valid email and a password of 10+ characters';
+      if (!empty($_POST['zips'])) $step('US zip codes', function () {
+        $zip = sys_get_temp_dir() . '/US.zip';
+        $data = @file_get_contents('https://download.geonames.org/export/zip/US.zip'); if (!$data) throw new RuntimeException('download failed');
+        file_put_contents($zip, $data); $z = new ZipArchive(); $z->open($zip); $txt = $z->getFromName('US.txt'); $n = 0;
+        Db::pdo()->beginTransaction();
+        foreach (explode("\n", $txt) as $line) { $f = explode("\t", rtrim($line, "\r")); if (count($f) < 11) continue;
+          Db::upsert('zips', ['zip' => $f[1], 'city' => $f[2], 'state' => $f[4], 'lat' => (float) $f[9], 'lng' => (float) $f[10]], 'zip'); $n++; }
+        Db::pdo()->commit(); return "$n loaded"; });
+      if (!empty($_POST['sync'])) $step('First sheet sync', fn() => json_encode(Sync::run()));
+    }
+    $users = (int) (Db::val("SELECT COUNT(*) FROM users") ?? 0);
+    $zips = (int) (Db::val("SELECT COUNT(*) FROM zips") ?? 0);
+    $form = self::form('', '<div class="row"><label>Your name<input name="name"></label><label>Email<input name="email" type="email"></label><label>Password (10+ characters)<input name="password" type="password"></label></div>'
+      . '<label><input type="checkbox" name="zips" value="1" style="display:inline;width:auto"' . ($zips ? '' : ' checked') . '> Load US zip codes (' . number_format($zips) . ' loaded now)</label>'
+      . '<label><input type="checkbox" name="sync" value="1" style="display:inline;width:auto" checked> Run the first sheet sync (takes 1 to 3 minutes)</label><button>Run setup</button>');
+    return self::page('Setup', '<h1>Decision Dossier setup</h1><p class="mute">Admin users: ' . $users . '. When everything shows ✓, remove setup_key from config.php.</p><div class="card"><pre style="white-space:pre-wrap;margin:0">' . h(implode("\n", $log)) . '</pre></div><div class="card">' . $form . '</div>', false);
+  }
+
   public static function login(bool $err): string {
     return self::page('Sign in', '<div class="card" style="max-width:380px;margin:60px auto"><h1>Decision Dossier</h1><p class="mute">CFBDepth team sign in</p>'
       . ($err ? '<p style="color:var(--warn)">Email or password is wrong.</p>' : '')
