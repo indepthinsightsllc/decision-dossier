@@ -87,7 +87,12 @@ final class Predictor {
     if (($r['NFL'] ?? '') === 'TRUE') return 'NFL Draft';
     $yer = trim($r['YER'] ?? '');
     if ($yer === '' || (int) $yer < self::minYer()) return 'Out of eligibility';
-    if (($r['Portal'] ?? '') === 'TRUE' && ($r['WD'] ?? '') !== 'TRUE') return ($r['Signed'] ?? '') === 'TRUE' ? 'Signed elsewhere' : 'In portal';
+    // A committed transfer is moved in the sheet: School = new school, Prev School = old school, Portal and Signed TRUE.
+    // So a signed portal player listed at this school is an incoming transfer, not a departure.
+    if (($r['Portal'] ?? '') === 'TRUE' && ($r['WD'] ?? '') !== 'TRUE') {
+      if (($r['Signed'] ?? '') !== 'TRUE') return 'In portal';
+      return trim($r['Prev School'] ?? '') !== '' && ($r['Prev School'] ?? '') !== ($r['School'] ?? '') ? 'Incoming transfer' : 'Signed elsewhere';
+    }
     if (($r['R-Yr'] ?? '') === '27') return 'Incoming recruit';
     if (($r['Signed'] ?? '') === 'TRUE') return 'Incoming transfer';
     return 'Returning';
