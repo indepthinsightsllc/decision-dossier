@@ -137,16 +137,26 @@ final class Predictor {
     $sch = json_decode(Db::val("SELECT data FROM schools WHERE ab=?", [$school]) ?? '{}', true);
     $style = $sch['DEF Style'] ?? '4-2-5';
     $newStaff = in_array($sch['Status'] ?? '', ['New Hire','Interim']);
-    $rows = array_map(fn($x) => json_decode($x['data'], true), Db::all("SELECT data FROM sheet_players WHERE pos_group=? AND school=?", [$g, $school]));
+    // EDGE players: show the whole defensive line plus the team's OLBs, and compete against every edge rusher (DE, EDGE, OLB).
+    $edge = $det === 'EDGE' && in_array($g, ['DL', 'LB'], true);
+    $rows = $edge
+      ? array_map(fn($x) => json_decode($x['data'], true) + ['_g' => $x['pos_group']], Db::all("SELECT pos_group, data FROM sheet_players WHERE pos_group IN ('DL','LB') AND school=?", [$school]))
+      : array_map(fn($x) => json_decode($x['data'], true) + ['_g' => $g], Db::all("SELECT data FROM sheet_players WHERE pos_group=? AND school=?", [$g, $school]));
     $current = []; $pool = [];
     foreach ($rows as $r) {
       if (($r['ID'] ?? '') === ($me['ID'] ?? '-')) continue;
-      $d = self::detail($r, $g);
-      if (self::subgroup($g, $d) !== $sub && !($g === 'DB' && $d === 'DB')) continue;
-      $st = self::status($r); $rt = self::rating($r, $g);
+      $rg = $r['_g']; $d = self::detail($r, $rg);
+      if ($edge) {
+        if ($rg === 'LB' && !in_array($d, ['OLB', 'EDGE'], true)) continue;     // only OLBs from the linebacker room
+        $competes = $rg === 'LB' || self::subgroup('DL', $d) === 'edge';
+      } else {
+        if (self::subgroup($g, $d) !== $sub && !($g === 'DB' && $d === 'DB')) continue;
+        $competes = true;
+      }
+      $st = self::status($r); $rt = self::rating($r, $rg);
       $current[] = ['name' => $r['Name'], 'pos' => $d, 'yr' => $r['Year'] ?? '', 'rating' => $rt, 'dc' => $r['DC1'] ?? '', 'role' => $r['PT/Role Tag'] ?? '',
                     'prev' => $r['Prev School'] ?? '', 'stars' => self::stars($r), 'share' => round(100 * self::f($r[self::GROUPS[$g]['share'] ?? ''] ?? 0)), 'status' => $st];
-      if (!in_array($st, ['Returning','Incoming recruit','Incoming transfer'])) continue;
+      if (!$competes || !in_array($st, ['Returning','Incoming recruit','Incoming transfer'])) continue;
       $ret = $st === 'Returning';
       $pool[] = ['name' => $r['Name'], 'pos' => $d, 'rating' => $rt, 'tag' => $st, 'me' => false, 'stars' => self::stars($r),
         'adj' => $rt + ($ret ? (self::EXP[$r['PT/Role Tag'] ?? ''] ?? 0) : 0.3 * ($st === 'Incoming transfer'))
@@ -158,9 +168,9 @@ final class Predictor {
     $pool[] = ['name' => $me['Name'], 'pos' => $det, 'rating' => $myRating, 'tag' => 'Incoming transfer', 'me' => true, 'stars' => self::stars($me),
       'adj' => $myRating + (!empty($client['role']) ? (self::EXP[$client['role']] ?? 0) : self::blockedExperience($me, $g)),
       'sd' => $lvl === 'fbs' ? 0.9 : 1.3];
-    $starters = self::starters($g, $sub, $style);
+    $starters = $edge ? 2 : self::starters($g, $sub, $style);
     $curves = json_decode(setting('curves') ?? '{}', true);
-    $curve = $curves["$g|$sub|" . (in_array($g, ['DL','LB','DB']) ? self::front($style) : 0)] ?? null;
+    $curve = $edge ? ($curves['DL|edge|' . self::front($style)] ?? null) : ($curves["$g|$sub|" . (in_array($g, ['DL','LB','DB']) ? self::front($style) : 0)] ?? null);
     mt_srand($seed);
     $n = count($pool); $startC = array_fill(0, $n, 0); $shareT = array_fill(0, $n, 0.0); $rankT = array_fill(0, $n, 0);
     for ($k = 0; $k < self::N; $k++) {
@@ -181,7 +191,7 @@ final class Predictor {
     unset($p);
     usort($pool, fn($a, $b) => $a['avgrank'] <=> $b['avgrank']);
     $mine = array_values(array_filter($pool, fn($p) => $p['me']))[0];
-    return ['school' => $school, 'group' => $g, 'detail' => $det, 'sub' => $sub, 'starters' => $starters, 'scheme' => $style,
+    return ['school' => $school, 'group' => $g, 'detail' => $det, 'sub' => $edge ? 'edge' : $sub, 'edge' => $edge, 'starters' => $starters, 'scheme' => $style,
             'headline' => self::GROUPS[$g]['headline'] === 'start' ? $mine['start'] : $mine['share'],
             'label' => self::GROUPS[$g]['label'], 'me' => $mine, 'predicted' => $pool, 'current' => $current];
   }

@@ -58,7 +58,7 @@ final class Dossier {
     $yer = (int) ($me['YER'] ?? 0) - (Predictor::minYer() - 1);
     $rating = $c['rating_override'] !== null ? (float) $c['rating_override'] : Predictor::rating($me, $g);
     $PL = ['name' => $me['Name'], 'lead' => $lead, 'pos' => $g, 'metric' => $metric, 'metricName' => Predictor::GROUPS[$g]['label'], 'home' => $home . ($c['zip'] ? " ({$c['zip']})" : ''),
-      'room' => in_array($g, self::DEF) ? Predictor::detail($me, $g) : '', 'snapcol' => in_array($g, self::DEF), 'poscol' => in_array($g, self::DEF) || $g === 'OL',
+      'curLabel' => Predictor::detail($me, $g) === 'EDGE' && in_array($g, ['DL','LB']) ? 'Current defensive line and OLBs, with 2027 status' : '', 'roomShort' => in_array($g, self::DEF) ? Predictor::detail($me, $g) : '', 'room' => in_array($g, self::DEF) ? (Predictor::detail($me, $g) === 'EDGE' ? 'edge rushers (DE, EDGE, OLB)' : Predictor::detail($me, $g)) : '', 'snapcol' => in_array($g, self::DEF), 'poscol' => in_array($g, self::DEF) || $g === 'OL',
       'note' => 'Playing Time Predictor = ' . strtolower(Predictor::GROUPS[$g]['label']) . ' in 2027, from 5,000 simulations of each predicted room. Rooms update live as schools add transfers and signees.',
       'info' => [[$me['Pos2'] ?: $me['Pos'], 'Position'], [trim(($me['HT'] ?? '') . ' · ' . ($me['WT'] ?? ''), ' ·'), 'Height · weight'],
                  [max(0, $yer) . ' year' . ($yer == 1 ? '' : 's'), 'Eligibility left for 2027'], [number_format($rating, 2), 'CFBDepth RATING (0–20)'],
