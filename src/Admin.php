@@ -197,6 +197,14 @@ JS . '</div>' : '';
         . self::form("/admin/offer/{$o['id']}/save", '<div class="row"><label>NIL hard dollars<input name="nil_amount" inputmode="numeric" value="' . h($o['nil_amount']) . '" placeholder="TBD"></label><label>Other NIL terms<input name="nil_notes" value="' . h($o['nil_notes']) . '"></label></div><button class="ghost">Save</button>')
         . '</td><td>' . $sign . '<br><br>' . self::form("/admin/offer/{$o['id']}/delete", '<button class="danger" onclick="return confirm(\'Remove this offer?\')">Remove</button>', 'inline') . '</td></tr>';
     }
+    // Coach ratings stay in the admin; Tracker::forClient() strips them from every client page.
+    $rt = '';
+    foreach ($offers as $o) {
+      if (!$tp = Tracker::profile($o['school'])) continue;
+      $cell = fn($x) => '<td>' . (empty($x['name']) ? '<span class="mute">Not named yet</span>' : h($x['name']) . '<br>' . ($x['rating'] !== null ? '<b>' . number_format($x['rating'], 1) . '</b>/10' . (isset($x['rank']['rating']) ? ' <span class="mute">' . Tracker::ord($x['rank']['rating'][0]) . ' of ' . $x['rank']['rating'][1] . '</span>' : '') : '<span class="mute">No rating yet</span>')) . '</td>';
+      $rt .= '<tr><td><b>' . h($names[$o['school']] ?? $o['school']) . '</b></td>' . $cell($tp['off']) . $cell($tp['def']) . $cell($tp['hc']) . '</tr>';
+    }
+    if ($rt) $rt = '<h2>Coach ratings (internal)</h2><p class="mute">Only the CFBDepth team sees these. They never appear on the Dossier or in written updates.</p><table><thead><tr><th>School</th><th>Offensive play-caller</th><th>Defensive play-caller</th><th>Head coach</th></tr></thead><tbody>' . $rt . '</tbody></table>';
     $alerts = Db::all("SELECT * FROM alerts WHERE client_id=? AND kind<>'update_note' ORDER BY id DESC LIMIT 30", [$c['id']]);
     $notes = Db::all("SELECT * FROM alerts WHERE client_id=? AND kind='update_note' ORDER BY id DESC LIMIT 20", [$c['id']]);
     try { $initial = $me ? Updates::initial($c) : ''; } catch (Throwable $e) { $initial = ''; }
@@ -216,7 +224,7 @@ JS . '</div>' : '';
         . '<div class="row"><label>Depth Lead' . self::leads((int) $c['depth_lead_id']) . '</label><label>Rating override (blank = use the sheet)<input name="rating_override" value="' . h($c['rating_override']) . '"></label><label>2026 role override<select name="role_override">' . self::roles($c['role_override']) . '</select></label></div>'
         . '<label><input type="checkbox" name="no_offers" value="1" style="display:inline;width:auto"' . ($c['no_offers'] ? ' checked' : '') . '> No current offers</label>'
         . '<label>Internal notes (not shown on the Dossier)<textarea name="notes">' . h($c['notes']) . '</textarea></label><button>Save</button>') . '</div>'
-      . $updates . '<h2>Room alerts</h2>' . ($alerts ? '<table><tbody>' . implode('', array_map(fn($x) => '<tr><td>' . h($x['message']) . '</td><td class="mute">' . h($x['created_at']) . '</td></tr>', $alerts)) . '</tbody></table>' : '<p class="mute">No changes yet. Each sync compares every offer\'s room with the last snapshot.</p>')
+      . $rt . $updates . '<h2>Room alerts</h2>' . ($alerts ? '<table><tbody>' . implode('', array_map(fn($x) => '<tr><td>' . h($x['message']) . '</td><td class="mute">' . h($x['created_at']) . '</td></tr>', $alerts)) . '</tbody></table>' : '<p class="mute">No changes yet. Each sync compares every offer\'s room with the last snapshot.</p>')
       . '<h2>Remove</h2>' . self::form("/admin/client/{$c['id']}/delete", '<label style="max-width:300px">Remove this player: type DELETE<input name="confirm"></label><button class="danger">Remove player</button>'));
   }
 

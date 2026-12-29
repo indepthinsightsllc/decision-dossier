@@ -4,7 +4,7 @@ final class Sync {
   // Columns the app needs; everything else in the sheets is ignored to keep the cache small.
   const KEEP = ['ID','Name','Pos','Pos2','School','Prev School','Portal','Enter Date','Signed','Sign Date','WD','NFL','Retire','Year','Level','Conf',
     'R-Yr','R-Star','R-Rate','State','HT','WT','YER','OVER','KICK','PUNT','LGSN','DC1','Status','StatusUp','PT/Role Tag','Snaps TY',
-    'Pass%','Run%','Targ%','OL%','DEF%','LS%','Kick%','Punt%','slot_rate',
+    'Pass%','Run%','Targ%','OL%','DEF%','LS%','Kick%','Punt%','slot_rate','targets',
     'snap_counts_lt','snap_counts_lg','snap_counts_ce','snap_counts_rg','snap_counts_rt',
     'snap_counts_dl_a_gap','snap_counts_dl_b_gap','snap_counts_dl_over_t','snap_counts_dl_outside_t'];
   public static function players(string $group, array $rows): int {
@@ -45,8 +45,8 @@ final class Sync {
     $m = cfg('sheets')['master'];
     $out['schools'] = self::schools(self::raw($m, 'Schools!A1:CZ'));
     $out['coaches'] = self::coaches(self::raw($m, "'Coaches Import'!A1:AJ"));
-    $out['tracker'] = Tracker::sync(); // never stops the rest of the sync
     $out['season'] = self::season(self::raw(cfg('sheets')['positions']['QB']['id'], 'Control!A1:F10'));
+    $out['tracker'] = Tracker::sync(); // never stops the rest of the sync
     $out['coach_issues'] = count(self::coachCheck());
     Predictor::buildCurves();
     set_setting('last_sync', now());

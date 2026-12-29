@@ -9,6 +9,8 @@ final class Tracker {
   const HISTORY = 3;            // seasons of play-calling history to show
   const TABS = ['feed' => "'Play Caller Feed'!A1:BN", 'history' => "'Profile History'!A1:X", 'staff' => 'Assignments!A1:S', 'ratings' => 'Ratings!A3:P', 'model' => "'Model Numbers'!A3:S5"];
 
+  const TARGET_RATE = 0.85;     // targets per pass play; sacks, scrambles and throwaways are the rest (2026 FBS median, player sheets vs tracker)
+
   /** Plain-English style notes. First match wins, so specific names come before general ones. */
   const STYLES = [
     'Offense' => [
@@ -69,7 +71,7 @@ final class Tracker {
       $id = cfg('sheets')['coaches'] ?? self::SHEET;
       $t = [];
       foreach (self::TABS as $k => $range) $t[$k] = Sheets::table($id, $range);
-      $n = self::store(self::build($t));
+      $n = self::store(self::build($t, self::targets()));
       set_setting('tracker_sync', now()); set_setting('tracker_error', '');
       return (string) $n;
     } catch (Throwable $e) {
@@ -82,8 +84,34 @@ final class Tracker {
     return count($profiles);
   }
 
+  /**
+   * Share of targets by position for each school this season, counted from the player sheets: outside WR, slot WR, TE, RB.
+   * WR targets are split by each receiver's slot rate, so slot and outside are estimates. A signed transfer's targets count for the old school.
+   * Kept per season in settings, and a school is only replaced by a fuller count, so players leaving the sheets later can't distort it.
+   * Returns [season => [school (lowercase) => [out, slot, te, rb, total]]].
+   */
+  public static function targets(): array {
+    $now = []; $season = 2000 + (int) (setting('season') ?? 26);
+    foreach (Db::all("SELECT pos_group, school, data FROM sheet_players WHERE pos_group IN ('WR','TE','RB')") as $x) {
+      $r = json_decode($x['data'], true); $n = (float) ($r['targets'] ?? 0); if ($n <= 0) continue;
+      $prev = trim($r['Prev School'] ?? '');
+      $ab = strtolower(($r['Portal'] ?? '') === 'TRUE' && ($r['Signed'] ?? '') === 'TRUE' && $prev !== '' ? $prev : $x['school']);
+      $now[$ab] ??= ['out' => 0.0, 'slot' => 0.0, 'te' => 0.0, 'rb' => 0.0];
+      if ($x['pos_group'] === 'WR') { $s = min(100, max(0, (float) ($r['slot_rate'] ?? 0))) / 100; $now[$ab]['slot'] += $n * $s; $now[$ab]['out'] += $n * (1 - $s); }
+      else $now[$ab][strtolower($x['pos_group'])] += $n;
+    }
+    $all = json_decode(setting('target_splits') ?? '[]', true) ?: [];
+    foreach ($now as $ab => $c) {
+      $total = (int) array_sum($c);
+      if ($total < 80 || $total < ($all[$season][$ab]['total'] ?? 0)) continue; // too few throws to call it a split
+      $all[$season][$ab] = array_map(fn($v) => round(100 * $v / $total, 1), $c) + ['total' => $total];
+    }
+    if ($now) set_setting('target_splits', json_encode($all));
+    return $all;
+  }
+
   /** $t: feed, history, staff, ratings and model rows as associative arrays. Returns [school => profile]. */
-  public static function build(array $t): array {
+  public static function build(array $t, array $targets = []): array {
     $need = ['Team ID', 'Offensive Play Caller', 'Defensive Play Caller', 'Next Offensive Play Caller', 'Next Defensive Play Caller', 'Off. Numbers Basis', 'Def. Numbers Basis', 'Model Run %', 'Model Havoc %'];
     if ($miss = array_diff($need, array_keys($t['feed'][0] ?? []))) throw new RuntimeException('Play Caller Feed is missing columns: ' . implode(', ', $miss));
     $feed = array_filter($t['feed'], fn($r) => $r['Team ID'] !== '' && !self::broken($r)); // a sheet caught mid-recalculation keeps its last good copy
@@ -100,6 +128,7 @@ final class Tracker {
         'avg' => ['run' => self::num($avg['Offense']['Run %'] ?? ''), 'neutral' => self::num($avg['Offense']['Neutral Run %'] ?? ''), 'plays' => self::num($avg['Offense']['Plays/Game'] ?? ''), 'sec' => self::num($avg['Offense']['Sec/Play'] ?? ''),
                   'havoc' => self::num($avg['Defense']['Havoc %'] ?? ''), 'sack' => self::num($avg['Defense']['Sack %'] ?? ''), 'tfl' => self::num($avg['Defense']['TFL %'] ?? ''), 'blitz' => self::num($avg['Defense']['Blitz %'] ?? '')]];
     }
+    self::attachTargets($out, $t, $targets, $names);
     // Rank the 2027 play-callers who have real games behind their numbers. 1 = most (or fastest).
     foreach (['off' => ['sec' => 1, 'plays' => -1, 'pass' => -1, 'passpg' => -1, 'runpg' => -1, 'rating' => -1], 'def' => ['havoc' => -1, 'sack' => -1, 'tfl' => -1, 'blitz' => -1, 'rating' => -1]] as $side => $cols)
       foreach ($cols as $k => $dir) {
@@ -108,6 +137,26 @@ final class Tracker {
         foreach ($v as $ab => $x) $out[$ab][$side]['rank'][$k] = [1 + count(array_filter($v, fn($y) => $dir > 0 ? $y < $x : $y > $x)), count($v)];
       }
     return $out;
+  }
+
+  /** Gives each 2027 offensive play-caller the target split from the latest season, if they called at least half of an FBS team's games in it. */
+  private static function attachTargets(array &$out, array $t, array $targets, array $names): void {
+    $codes = array_flip(array_map('strtolower', array_keys($names))); $games = []; $season = 0; $fbs = [];
+    // Latest season with a full set of schools and play-caller history, so the switch to a new season keeps last year's split until games are played.
+    $played = array_map('intval', array_unique(array_column($t['history'], 'Season')));
+    foreach ($targets as $yr => $by) { $f = array_intersect_key($by, $codes); if ($yr > $season && count($f) >= 100 && in_array((int) $yr, $played, true)) [$season, $fbs] = [(int) $yr, $f]; }
+    if (!$season) return;
+    foreach ($t['history'] as $h) if ($h['Role'] === 'Offense' && (int) $h['Season'] === $season && $h['Level (blank = FBS)'] === '') $games[$h['Team ID']][$h['Coach ID']] = (int) $h['Games'];
+    $avg = []; foreach (['out', 'slot', 'te', 'rb'] as $k) $avg[$k] = round(array_sum(array_column($fbs, $k)) / count($fbs), 1);
+    foreach ($out as &$p) {
+      $p['avg']['targets'] = $avg; $id = $p['off']['id']; $p['off']['targets'] = null; if ($id === '') continue;
+      foreach ($games as $ab => $by) {
+        $s = $fbs[strtolower($ab)] ?? null; if (!$s || !isset($by[$id])) continue;
+        $all = array_sum($by); if ($by[$id] * 2 < $all) continue;
+        $rank = []; foreach (['out', 'slot', 'te', 'rb'] as $k) $rank[$k] = 1 + count(array_filter($fbs, fn($x) => $x[$k] > $s[$k]));
+        $p['off']['targets'] = ['season' => $season, 'team' => $names[$ab] ?? $ab, 'games' => $by[$id], 'all' => $all, 'rank' => $rank, 'of' => count($fbs)] + $s;
+      }
+    }
   }
 
   private static function broken(array $r): bool { foreach ($r as $v) if (preg_match('/^(#(REF|N\/A|VALUE|NAME|DIV|ERROR|NUM|NULL)|Loading)/', (string) $v)) return true; return false; }
@@ -199,8 +248,9 @@ final class Tracker {
       if ($pos === 'RB') $out[] = 'About ' . $n($c['runpg']) . ' run plays a game to share' . $rk($c, 'runpg', 'most') . '.';
       elseif ($pos === 'OL') $out[] = 'About ' . $n($c['runpg']) . ' run-blocking and ' . $n($c['passpg']) . ' pass-blocking snaps a game.';
       else $out[] = 'About ' . $n($c['passpg']) . ' pass plays a game' . $rk($c, 'passpg', 'most') . '.';
-      if ($pos === 'RB' && $share > 0) $out[] = "At a projected $share% of the carries, that is roughly " . $n($c['runpg'] * $share / 100) . ' a game.';
-      if (in_array($pos, ['WR', 'TE'], true) && $share > 0) $out[] = "At a projected $share% target share, that is roughly " . $n($c['passpg'] * $share / 100) . ' targets a game.';
+      if ($pos === 'RB' && $c['runpg'] * $share >= 150) $out[] = "At a projected $share% of the carries, that is roughly " . $n($c['runpg'] * $share / 100) . ' a game.';
+      if (in_array($pos, ['WR', 'TE'], true) && $c['passpg'] * self::TARGET_RATE * $share >= 150) $out[] = "At a projected $share% target share, that is roughly " . $n($c['passpg'] * self::TARGET_RATE * $share / 100) . ' targets a game.';
+      $out = array_merge($out, self::targetNotes($p, $pos));
       if (in_array($c['label'], ['Very Fast', 'Fast'], true)) $out[] = ucfirst(strtolower($c['label'])) . " tempo ({$c['sec']} seconds a play)" . $rk($c, 'sec', 'fastest') . '. Tempo tests conditioning and gives a defense less time to substitute.';
       elseif (in_array($c['label'], ['Very Slow', 'Slow'], true)) $out[] = ucfirst(strtolower($c['label'])) . " tempo ({$c['sec']} seconds a play), so each snap counts for more.";
       $d = $c['neutral'] !== null && $p['avg']['neutral'] !== null ? $c['neutral'] - $p['avg']['neutral'] : 0;
@@ -214,6 +264,21 @@ final class Tracker {
       if ($pos === 'DB' || count($out) < 2) $out[] = "Havoc on {$c['havoc']}% of opponent plays" . $rk($c, 'havoc', 'highest') . '.';
     }
     return $out;
+  }
+  private static function targetNotes(array $p, string $pos): array {
+    $x = $p['off']['targets'] ?? null; if (!$x) return [];
+    $a = $p['avg']['targets']; $pc = fn($v) => round($v) . '%';
+    $say = fn($k, $who) => "$who saw {$pc($x[$k])} of {$x['team']}'s targets in {$x['season']}, " . ($x['rank'][$k] * 2 <= $x['of'] + 1 ? self::ord($x['rank'][$k]) . ' highest' : self::ord($x['of'] - $x['rank'][$k] + 1) . ' lowest') . " of {$x['of']} FBS teams (average {$pc($a[$k])}).";
+    return match ($pos) {
+      'TE' => [$say('te', 'Tight ends')], 'RB' => [$say('rb', 'Running backs')],
+      'WR' => ["Wide receivers saw {$pc($x['out'] + $x['slot'])} of {$x['team']}'s targets in {$x['season']} (average {$pc($a['out'] + $a['slot'])}): about {$pc($x['out'])} outside and {$pc($x['slot'])} in the slot."],
+      default => [],
+    };
+  }
+  /** Coach ratings are for the CFBDepth team only. Everything sent to a client page goes through here. */
+  public static function forClient(array $p): array {
+    foreach (['hc', 'off', 'def'] as $k) if ($p[$k]) unset($p[$k]['rating'], $p[$k]['rank']['rating']);
+    return $p;
   }
   /** One line for written updates, e.g. "Collin Klein (Head Coach), Power Spread, 58% run, fast pace, new for 2027". */
   public static function line(array $c, bool $off): string {

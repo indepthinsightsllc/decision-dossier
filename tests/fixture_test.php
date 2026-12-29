@@ -11,7 +11,7 @@ function set_setting(string $k, string $v): void { Db::upsert('settings', ['k' =
 Db::migrate();
 $fx = $argv[2];
 Db::pdo()->beginTransaction();
-foreach (['QB' => 'qb.json', 'DL' => 'dl.json'] as $g => $f) echo "$g ", Sync::players($g, Sheets::assoc(json_decode(file_get_contents("$fx/$f"), true)['values'])), "\n";
+foreach (['QB' => 'qb.json', 'DL' => 'dl.json', 'WR' => 'wr.json', 'TE' => 'te.json', 'RB' => 'rb.json'] as $g => $f) if (is_file("$fx/$f")) echo "$g ", Sync::players($g, Sheets::assoc(json_decode(file_get_contents("$fx/$f"), true)['values'])), "\n";
 $s = json_decode(file_get_contents("$fx/schools.json"), true)['values'];
 echo "schools ", Sync::schools(array_merge([['banner']], $s)), "\n";
 Db::pdo()->commit();
@@ -34,8 +34,10 @@ foreach (['QB|QB|0', 'DL|interior|4', 'DL|interior|3', 'DL|edge|4'] as $k) echo 
 if (is_file("$fx/feed.json")) {
   $t = [];
   foreach (array_keys(Tracker::TABS) as $k) $t[$k] = Sheets::assoc(json_decode(file_get_contents("$fx/$k.json"), true)['values']);
-  $p = Tracker::build($t);
+  $p = Tracker::build($t, Tracker::targets());
   echo 'tracker ', Tracker::store($p), ' schools, no head coach: ', count(array_filter($p, fn($x) => !$x['hc'])), "\n";
   foreach (['KSt', 'Mem', 'Ore', 'Army'] as $sc) echo "$sc  ", Tracker::line($p[$sc]['off'], true), '  |  ', Tracker::line($p[$sc]['def'], false), "\n";
+  echo 'with targets by position: ', count(array_filter($p, fn($x) => !empty($x['off']['targets']))), "\n";
+  echo str_contains(json_encode(array_map(['Tracker', 'forClient'], $p)), '"rating"') ? "FAIL: coach ratings reach client pages\n" : "ratings stripped for clients\n";
   try { Tracker::build(['feed' => array_slice($t['feed'], 0, 50)] + $t); echo "FAIL: short feed accepted\n"; } catch (RuntimeException $e) { echo "short feed rejected\n"; }
 }
