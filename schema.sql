@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS offers (id {{PK}}, client_id INT NOT NULL, school VAR
 CREATE TABLE IF NOT EXISTS sheet_players (id VARCHAR(20) PRIMARY KEY, pos_group VARCHAR(4) NOT NULL, name VARCHAR(120), school VARCHAR(12), data TEXT NOT NULL, synced_at VARCHAR(25));
 CREATE TABLE IF NOT EXISTS schools (ab VARCHAR(12) PRIMARY KEY, name VARCHAR(80), level VARCHAR(8), data TEXT NOT NULL, synced_at VARCHAR(25));
 CREATE TABLE IF NOT EXISTS coaches (id {{PK}}, school VARCHAR(12), role VARCHAR(20), name VARCHAR(120), data TEXT NOT NULL);
+-- 2027 head coach and play-callers per school, from the coach tracker sheet
+CREATE TABLE IF NOT EXISTS coach_profiles (school VARCHAR(12) PRIMARY KEY, data TEXT NOT NULL, synced_at VARCHAR(25));
 CREATE TABLE IF NOT EXISTS zips (zip VARCHAR(10) PRIMARY KEY, city VARCHAR(80), state VARCHAR(2), lat DOUBLE, lng DOUBLE);
 CREATE TABLE IF NOT EXISTS snapshots (id {{PK}}, offer_id INT NOT NULL, taken_at VARCHAR(25), result TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS alerts (id {{PK}}, client_id INT NOT NULL, offer_id INT, kind VARCHAR(30), message TEXT, created_at VARCHAR(25), seen INT DEFAULT 0);

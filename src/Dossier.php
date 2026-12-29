@@ -25,6 +25,11 @@ final class Dossier {
     }
     return null;
   }
+  /** Same coach, ignoring case, punctuation and suffixes. */
+  public static function same(string $a, string $b): bool {
+    $n = fn($s) => preg_replace('/[^a-z]/', '', preg_replace('/\b(jr|sr|ii|iii|iv)\b\.?/', '', strtolower($s)));
+    return $n($a) === $n($b);
+  }
   public static function logo(string $ab): ?string {
     static $ids = null; $ids ??= json_decode(file_get_contents(__DIR__ . '/../data/espn_ids.json'), true);
     return isset($ids[$ab]) ? "https://a.espncdn.com/i/teamlogos/ncaa/500/{$ids[$ab]}.png" : null;
@@ -43,6 +48,9 @@ final class Dossier {
       $hc = self::coach($o['school'], ['HC']) ?? ['n' => $sd['Head Coach'] ?? '', 'hired' => '', 'ten' => '', 'st' => $sd['Status'] ?? '', 'prev' => ''];
       $oc = self::coach($o['school'], ['OC']) ?? ['n' => $sd['OFF Play Caller'] ?? 'TBD', 'prev' => ''];
       $dc = self::coach($o['school'], ['DC']) ?? ['n' => $sd['DEF Play Caller'] ?? 'TBD', 'prev' => ''];
+      // The coach tracker is the daily source for the 2027 staff; Coaches Import stays as the fallback.
+      $tp = Tracker::profile($o['school']);
+      if ($tp && $tp['hc']) $hc = ['n' => $tp['hc']['name'], 'hired' => $tp['hc']['hired'], 'ten' => $tp['hc']['badge'], 'st' => $tp['hc']['security'], 'prev' => self::same($hc['n'], $tp['hc']['name']) ? ($hc['prev'] ?? '') : ''];
       $mi = ($c['lat'] && ($z = Db::one("SELECT lat,lng FROM zips WHERE zip=?", [$sd['Zip'] ?? '']))) ? miles((float) $c['lat'], (float) $c['lng'], (float) $z['lat'], (float) $z['lng']) : null;
       $pred = array_map(fn($p) => ['Name' => $p['name'], 'pos' => $p['pos'], 'OVER' => round($p['rating'], 2), 'tag' => $p['tag'], 'start' => $p['start'], 'snap' => $p['share'], 'me' => $p['me'], 'stars' => $p['stars'] ?? null], $r['predicted']);
       $cur = array_map(fn($p) => ['name' => $p['name'], 'pos' => $p['pos'], 'yr' => $p['yr'], 'over' => $p['rating'], 'dc' => $p['dc'], 'role' => $p['role'], 'prev' => $p['prev'], 'status' => $p['status'], 'defp' => $p['share'], 'stars' => $p['stars'] ?? null], $r['current']);
@@ -50,7 +58,7 @@ final class Dossier {
         'conf' => $sd['Conference'] ?? '', 'c1' => $sd['Color'] ?? '#333', 'c2' => $sd['2nd Color'] ?? '#fff', 'stadium' => $sd['Stadium'] ?? '', 'cap' => number_format((int) ($sd['Capacity'] ?? 0)),
         'img' => self::logo($o['school']), 'nil' => $o['nil_amount'] !== null ? (int) $o['nil_amount'] : null, 'nilx' => $o['nil_notes'] ?: 'None yet', 'signed' => (bool) $o['signed'],
         'hc' => $hc, 'oc' => $oc, 'dc' => $dc, 'off' => $sd['OFF Style'] ?? '', 'run' => round(100 * (float) ($sd['Proj OFF Run%'] ?? 0), 1), 'pass_' => round(100 * (float) ($sd['Proj OFF Pass%'] ?? 0), 1),
-        'ppg' => $sd['Proj Plays PG'] ?? '', 'dfs' => $sd['DEF Style'] ?? '', 'mi' => $mi, 'starters' => $r['starters'], 'predicted' => $pred, 'current' => $cur, 'headline' => $r['headline']];
+        'ppg' => $sd['Proj Plays PG'] ?? '', 'coach' => $tp ? Tracker::forClient($tp, $g) + ['means' => Tracker::means($tp, $g, (int) $r['me']['share']), 'story' => HeadCoach::build($o['school'], $tp, $g)] : null, 'dfs' => $r['scheme'], 'mi' => $mi, 'starters' => $r['starters'], 'predicted' => $pred, 'current' => $cur, 'headline' => $r['headline']];
     }
     $metric = Predictor::GROUPS[$g]['headline'] === 'start' ? 'start' : 'snap';
     $lead = Db::val("SELECT name FROM users WHERE id=?", [$c['depth_lead_id']]) ?? '';

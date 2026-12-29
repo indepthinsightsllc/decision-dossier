@@ -23,6 +23,7 @@ return [
       'LS' => ['id' => '1FrqUKA_6l2TtgFqOS2QfwwKHC6CpyZMc2FHlm5MEyQg', 'tab' => 'LS'],
     ],
     'master' => '1Py9PYBqJDhWyXe0RjAk8mkzaeohL4kqSkKckGfwvYiw', // 700 MASTER (Schools, Coaches Import)
+    'coaches' => '14lIvm5CnYIGNRS0V3vG71HXL5_R2XuBxPOh6Cs1HbKA', // 7 Coaches NEW (coach tracker: play-callers, styles, numbers)
   ],
   'mail_from' => 'dossier@cfbdepth.com',
   // Long random text, used once to open https://dossier.cfbdepth.com/setup?key=...  Delete this line after setup.

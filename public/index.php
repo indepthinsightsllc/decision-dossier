@@ -121,6 +121,10 @@ try {
       $go("/admin/account/$id");
     }
 
+    if ($is('/admin/headcoach/save') && $post) {
+      HeadCoach::saveFacts($_POST['coach_id'] ?? '', $_POST['facts'] ?? '');
+      $go('/admin/client/' . (int) ($_POST['client_id'] ?? 0), 'Head coach facts saved');
+    }
     if ($is('/admin/client/new') && $post) {
       $sheet = Db::one("SELECT * FROM sheet_players WHERE id=?", [trim($_POST['sheet_id'] ?? '')]);
       $aid = (int) $_POST['account_id'];
@@ -185,8 +189,8 @@ try {
     }
   }
   http_response_code(404); echo 'Not found';
-} catch (Throwable $e) {
+} catch (Throwable $e) { // signed-in Depth Leads see what failed; clients never do
   error_log((string) $e);
   http_response_code(500); echo 'Something went wrong. The error was logged.';
-  if (cfg('debug')) echo '<pre>' . h($e->getMessage() . "\n" . $e->getFile() . ':' . $e->getLine()) . '</pre>';
+  if (cfg('debug') || !empty($me)) echo '<pre>' . h($e->getMessage() . "\n" . $e->getFile() . ':' . $e->getLine()) . '</pre>';
 }
