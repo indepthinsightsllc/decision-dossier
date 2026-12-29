@@ -135,7 +135,7 @@ final class Predictor {
     $g = $client['group']; $me = $client['sheet'];
     $det = self::detail($me, $g); $sub = self::subgroup($g, $det);
     $sch = json_decode(Db::val("SELECT data FROM schools WHERE ab=?", [$school]) ?? '{}', true);
-    $style = $sch['DEF Style'] ?? '4-2-5';
+    $style = Tracker::scheme($school) ?? ($sch['DEF Style'] ?? '4-2-5'); // the 2027 defensive play-caller's scheme when known
     $newStaff = in_array($sch['Status'] ?? '', ['New Hire','Interim']);
     // EDGE players: show the whole defensive line plus the team's OLBs, and compete against every edge rusher (DE, EDGE, OLB).
     $edge = $det === 'EDGE' && in_array($g, ['DL', 'LB'], true);

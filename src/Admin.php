@@ -139,7 +139,12 @@ JS;
     $ci = json_decode(setting('coach_issues') ?? '[]', true) ?: [];
     $al .= $ci ? '<details class="card"><summary><b>' . count($ci) . ' coaching mismatches between the Schools tab and Coaches Import</b></summary><table><tbody>'
       . implode('', array_map(fn($x) => '<tr><td>' . h($x[0]) . '</td><td>' . h($x[1]) . '</td><td>' . h($x[2]) . '</td><td>' . h($x[3]) . '</td></tr>', $ci)) . '</tbody></table></details>' : '';
-    return self::page('Decision Dossier', '<h1>Accounts</h1><p class="mute">Last sheet sync: ' . h($sync ?: 'never') . ' · Season ' . h(setting('season') ?? '26') . '</p>' . $al
+    if ($te = setting('tracker_error')) {
+      $k = json_decode((string) @file_get_contents((string) cfg('google_key_file')), true);
+      $al .= '<div class="card alert"><b>The coach tracker could not be read.</b> ' . (setting('tracker_sync') ? 'Dossiers are using the copy from ' . h(setting('tracker_sync')) . '.' : 'Dossiers are using the older coach data until it can.')
+        . (str_contains($te, '403') ? ' Share the <a href="https://docs.google.com/spreadsheets/d/' . h(cfg('sheets')['coaches'] ?? Tracker::SHEET) . '/edit">tracker sheet</a> as Viewer with <b>' . h($k['client_email'] ?? 'the service account') . '</b>, then sync again.' : '') . '<br><span class="mute">' . h($te) . '</span></div>';
+    }
+    return self::page('Decision Dossier', '<h1>Accounts</h1><p class="mute">Last sheet sync: ' . h($sync ?: 'never') . ' · Coach tracker: ' . h(setting('tracker_sync') ?? 'never') . ' · Season ' . h(setting('season') ?? '26') . '</p>' . $al
       . '<table><thead><tr><th>Name</th><th>Type</th><th>Players</th><th>Depth Lead</th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="4" class="mute">No accounts yet.</td></tr>') . '</tbody></table>'
       . '<h2>New account</h2><div class="card">' . self::form('/admin/account/new', '<div class="row"><label>Type<select name="kind"><option value="individual">Individual (player or parent)</option><option value="agent">Agent (many players)</option></select></label>'
       . '<label>Name<input name="name" required placeholder="Player, family or agency name"></label><label>Contact (optional)<input name="contact"></label><label>Depth Lead' . self::leads((int) $me['id']) . '</label></div><button>Create account</button>') . '</div>'

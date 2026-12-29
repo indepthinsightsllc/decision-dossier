@@ -33,7 +33,8 @@ final class Updates {
       $gone = array_filter($s['current'], fn($p) => !in_array($p['status'], ['Returning', 'Incoming recruit', 'Incoming transfer']));
       if ($gone) $out[] = '- Leaving the room: ' . implode(', ', array_map(fn($p) => "{$p['name']} ({$p['status']})", array_slice(array_values($gone), 0, 3))) . '.';
       $coord = in_array($PL['pos'], Dossier::DEF) ? $s['dc'] : (in_array($PL['pos'], Dossier::OFF) ? $s['oc'] : null);
-      $out[] = '- Staff: HC ' . $s['hc']['n'] . ($s['hc']['st'] ? " ({$s['hc']['st']})" : '') . ($coord ? ', coordinator ' . rtrim($coord['n'], '.') : '') . '.';
+      $out[] = '- Staff: HC ' . $s['hc']['n'] . ($s['hc']['st'] ? " ({$s['hc']['st']})" : '') . ($coord && !$s['coach'] ? ', coordinator ' . rtrim($coord['n'], '.') : '') . '.';
+      if ($s['coach'] && $coord) { $off = in_array($PL['pos'], Dossier::OFF); $out[] = '- ' . ($off ? 'Offensive' : 'Defensive') . ' play-caller: ' . Tracker::line($s['coach'][$off ? 'off' : 'def'], $off) . '.'; }
       $out[] = '- ' . ($s['mi'] !== null ? number_format($s['mi']) . ' miles from home. ' : '') . 'NIL: ' . ($s['nil'] !== null ? '$' . number_format($s['nil']) : 'TBD') . '.';
       $out[] = '';
     }

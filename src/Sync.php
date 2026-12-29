@@ -45,6 +45,7 @@ final class Sync {
     $m = cfg('sheets')['master'];
     $out['schools'] = self::schools(self::raw($m, 'Schools!A1:CZ'));
     $out['coaches'] = self::coaches(self::raw($m, "'Coaches Import'!A1:AJ"));
+    $out['tracker'] = Tracker::sync(); // never stops the rest of the sync
     $out['season'] = self::season(self::raw(cfg('sheets')['positions']['QB']['id'], 'Control!A1:F10'));
     $out['coach_issues'] = count(self::coachCheck());
     Predictor::buildCurves();
