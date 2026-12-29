@@ -58,7 +58,7 @@ final class Dossier {
         'conf' => $sd['Conference'] ?? '', 'c1' => $sd['Color'] ?? '#333', 'c2' => $sd['2nd Color'] ?? '#fff', 'stadium' => $sd['Stadium'] ?? '', 'cap' => number_format((int) ($sd['Capacity'] ?? 0)),
         'img' => self::logo($o['school']), 'nil' => $o['nil_amount'] !== null ? (int) $o['nil_amount'] : null, 'nilx' => $o['nil_notes'] ?: 'None yet', 'signed' => (bool) $o['signed'],
         'hc' => $hc, 'oc' => $oc, 'dc' => $dc, 'off' => $sd['OFF Style'] ?? '', 'run' => round(100 * (float) ($sd['Proj OFF Run%'] ?? 0), 1), 'pass_' => round(100 * (float) ($sd['Proj OFF Pass%'] ?? 0), 1),
-        'ppg' => $sd['Proj Plays PG'] ?? '', 'coach' => $tp ? Tracker::forClient($tp) + ['means' => Tracker::means($tp, $g, (int) $r['me']['share'])] : null, 'dfs' => $r['scheme'], 'mi' => $mi, 'starters' => $r['starters'], 'predicted' => $pred, 'current' => $cur, 'headline' => $r['headline']];
+        'ppg' => $sd['Proj Plays PG'] ?? '', 'coach' => $tp ? Tracker::forClient($tp, $g) + ['means' => Tracker::means($tp, $g, (int) $r['me']['share']), 'story' => HeadCoach::build($o['school'], $tp, $g)] : null, 'dfs' => $r['scheme'], 'mi' => $mi, 'starters' => $r['starters'], 'predicted' => $pred, 'current' => $cur, 'headline' => $r['headline']];
     }
     $metric = Predictor::GROUPS[$g]['headline'] === 'start' ? 'start' : 'snap';
     $lead = Db::val("SELECT name FROM users WHERE id=?", [$c['depth_lead_id']]) ?? '';

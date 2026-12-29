@@ -121,6 +121,10 @@ try {
       $go("/admin/account/$id");
     }
 
+    if ($is('/admin/headcoach/save') && $post) {
+      HeadCoach::saveFacts($_POST['coach_id'] ?? '', $_POST['facts'] ?? '');
+      $go('/admin/client/' . (int) ($_POST['client_id'] ?? 0), 'Head coach facts saved');
+    }
     if ($is('/admin/client/new') && $post) {
       $sheet = Db::one("SELECT * FROM sheet_players WHERE id=?", [trim($_POST['sheet_id'] ?? '')]);
       $aid = (int) $_POST['account_id'];

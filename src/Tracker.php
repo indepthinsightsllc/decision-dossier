@@ -275,8 +275,10 @@ final class Tracker {
       default => [],
     };
   }
-  /** Coach ratings are for the CFBDepth team only. Everything sent to a client page goes through here. */
-  public static function forClient(array $p): array {
+  /** Coach ratings are for the CFBDepth team only, and a player only sees the play-caller on their side. Everything sent to a client page goes through here. */
+  public static function forClient(array $p, string $pos): array {
+    if (!in_array($pos, Dossier::OFF, true)) $p['off'] = null;
+    if (!in_array($pos, Dossier::DEF, true)) $p['def'] = null;
     foreach (['hc', 'off', 'def'] as $k) if ($p[$k]) unset($p[$k]['rating'], $p[$k]['rank']['rating']);
     return $p;
   }

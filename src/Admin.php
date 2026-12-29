@@ -205,6 +205,13 @@ JS . '</div>' : '';
       $rt .= '<tr><td><b>' . h($names[$o['school']] ?? $o['school']) . '</b></td>' . $cell($tp['off']) . $cell($tp['def']) . $cell($tp['hc']) . '</tr>';
     }
     if ($rt) $rt = '<h2>Coach ratings (internal)</h2><p class="mute">Only the CFBDepth team sees these. They never appear on the Dossier or in written updates.</p><table><thead><tr><th>School</th><th>Offensive play-caller</th><th>Defensive play-caller</th><th>Head coach</th></tr></thead><tbody>' . $rt . '</tbody></table>';
+    $hn = '';
+    foreach ($offers as $o) {
+      $hc = Tracker::profile($o['school'])['hc'] ?? null; if (!$hc || $hc['id'] === '') continue;
+      $hn .= self::form('/admin/headcoach/save', '<input type="hidden" name="coach_id" value="' . h($hc['id']) . '"><input type="hidden" name="client_id" value="' . (int) $c['id'] . '"><label>' . h($hc['name']) . ', ' . h($names[$o['school']] ?? $o['school'])
+        . '<textarea name="facts">' . h(implode("\n", HeadCoach::facts($hc['id']))) . '</textarea></label><button class="ghost">Save</button>', 'card');
+    }
+    if ($hn) $rt .= '<h2>Head coach facts</h2><p class="mute">Shown to clients as "Good to know" under the head coach write-up, one fact per line. Saved for the coach, so every Dossier with this coach gets it.</p>' . $hn;
     $alerts = Db::all("SELECT * FROM alerts WHERE client_id=? AND kind<>'update_note' ORDER BY id DESC LIMIT 30", [$c['id']]);
     $notes = Db::all("SELECT * FROM alerts WHERE client_id=? AND kind='update_note' ORDER BY id DESC LIMIT 20", [$c['id']]);
     try { $initial = $me ? Updates::initial($c) : ''; } catch (Throwable $e) { $initial = ''; }

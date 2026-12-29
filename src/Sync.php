@@ -30,10 +30,11 @@ final class Sync {
   public static function coaches(array $vals): int {
     Db::q("DELETE FROM coaches"); $n = 0;
     foreach (array_slice($vals, 2) as $r) {
-      if (empty($r[0]) || empty($r[3])) continue;
-      Db::insert('coaches', ['school' => $r[3], 'role' => $r[4] ?? '', 'name' => $r[0], 'data' => json_encode([
+      if (empty($r[0]) || (empty($r[3]) && empty($r[12]))) continue; // a coach between jobs still has a career history
+      Db::insert('coaches', ['school' => $r[3] ?? '', 'role' => $r[4] ?? '', 'name' => $r[0], 'data' => json_encode([
         'hired' => $r[8] ?? '', 'first' => $r[9] ?? '', 'tenure' => $r[10] ?? '', 'status' => $r[11] ?? '',
-        'past' => array_values(array_filter([[$r[12] ?? '', $r[13] ?? '', $r[14] ?? ''], [$r[15] ?? '', $r[16] ?? '', $r[17] ?? ''], [$r[18] ?? '', $r[19] ?? '', $r[20] ?? '']], fn($p) => $p[0] !== ''))])]);
+        'age' => $r[2] ?? '',
+        'past' => array_values(array_filter(array_map(fn($i) => [$r[$i] ?? '', $r[$i + 1] ?? '', $r[$i + 2] ?? ''], range(12, 30, 3)), fn($p) => $p[0] !== ''))])]);
       $n++;
     }
     return $n;

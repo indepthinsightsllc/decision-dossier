@@ -70,7 +70,8 @@ td:nth-child(n+3){font-variant-numeric:tabular-nums}
 .coach>div>b{display:block;font-size:16px}
 .cmp td{vertical-align:middle}.cmp td b{font-weight:600}.cmp .split{height:22px;min-width:150px;font-size:11px}
 .cmp a{color:inherit;text-decoration:none}.cmp a:hover b{color:var(--blue)}
-.pcs{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:4px}
+.pcs{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);margin-top:4px}
+.story{margin:12px 0 0;max-width:80ch;line-height:1.65}.facts{margin:4px 0 0;padding-inline-start:18px;max-width:80ch}.facts li{margin-bottom:3px}
 .pc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;box-shadow:var(--shadow)}
 .pc.main{grid-column:1/-1;border-inline-start:5px solid var(--blue);padding:20px 22px}
 .pch{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
@@ -88,7 +89,6 @@ td:nth-child(n+3){font-variant-numeric:tabular-nums}
 .note{font-size:13px;color:var(--mute)}
 footer{background:var(--soft);border-top:1px solid var(--line)}
 footer a{color:var(--blue)}
-@media(max-width:700px){.pcs{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.row{grid-template-columns:minmax(0,1fr) 3.4em}.row .bar{grid-column:1/-1;grid-row:2}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:calc(8em + 12px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.06em}.stack td:empty{display:none}.topbar .tag{display:none}}
 @media print{nav.scroll{display:none}section.school{break-inside:avoid-page}}
@@ -155,11 +155,11 @@ if(!c.name)return `<div class="pc${main?' main':''}"><span class="lab">${lab}</s
 return `<div class="pc${main?' main':''}"><div class="pch"><div><span class="lab">${two(lab,esc(c.role))}</span><div class="pcn">${esc(c.name)}</div>${badge(c)} <span class="note">${two(c.hired?'Hired '+esc(c.hired):'',c.now?esc(c.now)+' calls plays through the end of this season':'')}</span></div></div>
 <p class="sty">${c.style?`<b>${esc(c.style)}</b>${c.about?'<br>'+esc(c.about):''}`:'<span class="note">Style not confirmed yet.</span>'}</p>
 ${main?`${off&&c.run!=null?`<div style="margin-top:14px">${split(c)}<span class="note">FBS average: ${a.run}% run</span></div>`:''}<div class="mt">${tiles(c,a,off)}</div>
-${s.coach.means.length?`<div class="means"><b>What it means for a ${esc(POS)}</b><ul>${s.coach.means.map(m=>`<li>${esc(m)}</li>`).join('')}</ul></div>`:''}${off?throws(c,a):''}${hist(c,off)}`
-:`<p class="note" style="margin:8px 0 0">${off?(c.run!=null?`${c.run}% run, ${c.pass}% pass · ${esc(c.label)} pace`:''):(c.havoc!=null?`${esc(c.label)} · ${c.havoc}% havoc rate`:'')}</p>`}${est(c)?`<p class="note" style="margin:10px 0 0">${est(c)}</p>`:''}</div>`};
-const staff=s=>{const h=s.hc,x=s.coach,calls=x.hc?[x.off.id===x.hc.id&&x.off.name?'offense':'',x.def.id===x.hc.id&&x.def.name?'defense':''].filter(Boolean):[];
-const hc=`<div class="pc"><span class="lab">Head coach</span><div class="pcn">${esc(h.n||'Not named yet')}</div>${x.hc?badge(x.hc):''} <span class="note">${two(h.hired?'Hired '+esc(h.hired):'',x.hc&&h.st==='New Hire'?'':esc(h.st),esc(h.prev))}</span>${calls.length?`<p style="margin:8px 0 0"><b>Also calls the ${calls.join(' and ')}.</b></p>`:''}</div>`;
-return `<h3>${SIDE==='st'?'Coaching staff':'Who calls the '+(OFFSIDE?'offense':'defense')} in ${YR}</h3><div class="pcs">${SIDE==='st'?hc+caller(s,true)+caller(s,false):caller(s,OFFSIDE,true)+hc+caller(s,!OFFSIDE)}</div>`};
+${s.coach.means.length?`<div class="means"><b>What it means for a ${esc(POS)}</b><ul>${s.coach.means.map(m=>`<li>${esc(m)}</li>`).join('')}</ul></div>`:''}${off?throws(c,a):''}${hist(c,off)}`:''}${est(c)?`<p class="note" style="margin:10px 0 0">${est(c)}</p>`:''}</div>`};
+const staff=s=>{const h=s.hc,x=s.coach,t=x.story;
+const hc=`<div class="pc"><div class="pch"><div><span class="lab">Head coach</span><div class="pcn">${esc(h.n||'Not named yet')}</div>${x.hc?badge(x.hc):''}${t&&t.lean?` <span class="st s-Out">${esc(t.lean)}</span>`:''} <span class="note">${two(h.hired?'Hired '+esc(h.hired):'',x.hc&&h.st==='New Hire'?'':esc(h.st),t&&t.text?'':esc(h.prev))}</span></div></div>
+${t&&t.text?`<p class="story">${esc(t.text)}</p>`:''}${t&&t.facts.length?`<h4>Good to know</h4><ul class="facts">${t.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}</div>`;
+return `<h3>${SIDE==='st'?'Head coach':'Who calls the '+(OFFSIDE?'offense':'defense')+' in '+YR}</h3><div class="pcs">${SIDE==='st'?hc:caller(s,OFFSIDE,true)+hc}</div>`};
 const CS=[...D].filter(s=>s.coach).sort((a,b)=>me(b)[M]-me(a)[M]);
 if(CS.length&&SIDE!=='st')document.getElementById('callers').innerHTML=`<h2 style="margin-top:36px">${OFFSIDE?'Offensive':'Defensive'} play-callers</h2><p class="note">Who is set to call the ${OFFSIDE?'offense':'defense'} at each school in ${YR}, and how they play. Numbers lean on the latest season and blend in earlier years as a play-caller.</p><div class="scroll"><table class="stack cmp"><thead><tr><th>School</th><th>Play-caller</th><th>Style</th>${OFFSIDE?'<th>Run / pass</th><th>Pace</th>':'<th>Aggressiveness</th><th>Havoc rate</th>'}${TK?`<th>${TK[1]}</th>`:''}</tr></thead><tbody>${CS.map(s=>{const c=s.coach[OFFSIDE?'off':'def'];
 return `<tr><td><a href="#${s.id}"><b>${esc(s.name)}</b></a></td><td>${c.name?`<b>${esc(c.name)}</b> <span class="note">${esc(c.role)}</span> ${badge(c)}`:'Not named yet'}</td><td>${esc(c.style||'—')}</td>${OFFSIDE?`<td>${c.run!=null?split(c)+(c.basis==='Estimate'?'<span class="note">Estimated</span>':''):'—'}</td><td>${esc(c.label||'—')}</td>`:`<td>${esc(c.label||'—')}</td><td>${pc(c.havoc)}${c.havoc!=null&&c.basis==='Estimate'?' <span class="note">Estimated</span>':''}</td>`}${TK?`<td>${c.targets?TK[0](c.targets)+'%':'—'}</td>`:''}</tr>`}).join('')}</tbody></table></div>`;
